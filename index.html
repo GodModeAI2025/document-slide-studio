@@ -399,6 +399,11 @@
             <div class="field full">
               <label for="slNotes">Sprechernotizen (sichtbar in der Referentenansicht)</label>
               <textarea id="slNotes" style="min-height:64px;"></textarea>
+              <details id="noteHistory" hidden>
+                <summary id="historyTitle">Lokaler Notizverlauf</summary>
+                <p>Frühere und parallele Fassungen sind im lokalen JSON-Backup enthalten. Ein Klick übernimmt die Fassung als aktuelle Notiz.</p>
+                <div id="versions"></div>
+              </details>
             </div>
           </div>
         </div>
@@ -551,6 +556,92 @@
         req.onerror = () => rej(req.error);
       });
     }
+  // Löschmarken gehören in den Snapshot. Sie enthalten keine Texte oder Anhänge.
+  // Nur eine explizite Wiederherstellung erzeugt eine höhere Generation.
+  const conflictKey="document-slide-studio:local-conflicts:v1";
+  let conflicts=[];
+  if(!audience&&!isPresenter)try{const items=JSON.parse(localStorage.getItem(conflictKey));if(Array.isArray(items))conflicts=items}catch{}
+  function showConflicts(){
+    let btn=document.getElementById("syncConflicts");
+    if(!conflicts.length){btn?.remove();return}
+    if(!btn){
+      btn=document.createElement("button");btn.id="syncConflicts";btn.className="btn";
+      btn.onclick=()=>{
+        const d=document.createElement("dialog"),title=document.createElement("h2"),explain=document.createElement("p");
+        title.textContent="Lokal gesicherte Bearbeitungen";
+        explain.textContent="Diese Einträge wurden gleichzeitig gelöscht und bearbeitet. Sie bleiben aus der gemeinsamen Ansicht entfernt. Die Kopien sind nur in diesem Browser verfügbar.";
+        d.style.padding="18px";d.append(title,explain);
+        for(const entry of conflicts){
+          const details=document.createElement("details"),summary=document.createElement("summary"),pre=document.createElement("pre");
+          summary.textContent=(entry.row.title||entry.row.name||entry.row.id)+" · "+new Date(entry.at).toLocaleString("de-DE");
+          pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere";
+          pre.textContent=JSON.stringify(entry.row,null,2);details.append(summary,pre);d.append(details)
+        }
+        const action=(label,fn)=>{const a=document.createElement("button");a.textContent=label;a.className="btn";a.onclick=fn;d.append(a)};
+        action("Kopien als JSON sichern",()=>{
+          const a=document.createElement("a");
+          a.download="document-slide-studio-konflikte.json";a.href=URL.createObjectURL(new Blob([JSON.stringify(conflicts,null,2)],{type:"application/json"}));
+          a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+        });
+        action("Lokale Kopien löschen",()=>{
+          if(!confirm("Alle lokalen Konfliktkopien löschen?"))return;
+          try{localStorage.removeItem(conflictKey)}catch{}
+          conflicts=[];showConflicts();d.close()
+        });
+        action("Schließen",()=>d.close());d.onclose=()=>d.remove();document.body.append(d);d.showModal()
+      };
+      (document.querySelector("header")||document.body).append(btn)
+    }
+    btn.textContent="Konfliktkopien ("+conflicts.length+")"
+  }
+  showConflicts();
+  const versionTime=x=>Number(x.updatedAt)||Date.parse(x.updatedAt)||Number(x.createdAt)||0;
+  function keepConflict(scope,row){
+    if(conflicts.some(x=>x.scope===scope&&x.row.id===row.id&&JSON.stringify(x.row)===JSON.stringify(row)))return;
+    conflicts.push({scope,at:Date.now(),row:structuredClone(row)});
+    try{localStorage.setItem(conflictKey,JSON.stringify(conflicts))}catch{
+      alert("Konfliktkopie nur in diesem Tab. Bitte jetzt über „Konfliktkopien“ als JSON sichern.")
+    }
+    showConflicts()
+  }
+  function removal(data,scope,row,removed=true){
+    if(!row)return;
+    const marks=data.removals??=[];
+    const prior=marks.find(x=>x.scope===scope&&x.id===row.id);
+    const op={scope,id:row.id,seq:(prior?.seq||0)+1,op:uid(),removed,seen:versionTime(row)};
+    if(prior)Object.assign(prior,op);else marks.push(op)
+  }
+  function applyRemovals(local,remote,scopes){
+    const ops=new Map(),key=(s,id)=>s+"/"+id;
+    let count=0;
+    for(const source of [local,remote]){
+      for(const m of Array.isArray(source?.removals)?source.removals:[]){
+        if(!m||!scopes.includes(m.scope)||typeof m.id!=="string"||!Number.isSafeInteger(m.seq)||m.seq<1||
+          typeof m.op!=="string"||typeof m.removed!=="boolean"||!Number.isFinite(m.seen))continue;
+        const id=key(m.scope,m.id),old=ops.get(id);
+        if(!old||m.seq>old.seq||m.seq===old.seq&&(m.removed!==old.removed?m.removed:m.op>old.op)){
+          ops.set(id,{scope:m.scope,id:m.id,seq:m.seq,removed:m.removed,op:m.op,seen:m.seen});
+          if(source===remote)count++
+        }
+      }
+    }
+    const marks=Array.from(ops.values());
+    const filter=data=>{
+      const copy={...data,removals:marks};
+      for(const scope of scopes)if(Array.isArray(copy[scope])){
+        copy[scope]=copy[scope].filter(row=>{
+          const mark=ops.get(key(scope,row?.id));
+          if(!mark?.removed)return true;
+          if(data===local){count++;if(row.noteLog?.length||versionTime(row)>mark.seen)keepConflict(scope,row)}
+          return false
+        })
+      }
+      return copy
+    };
+    const ours=filter(local),theirs=filter(remote);
+    return {ours,theirs,count}
+  }
+
     let writeFailed=false;
     function writeResult(ok){
       writeFailed=!ok;
@@ -567,7 +658,54 @@
       return false
     }
     window.addEventListener("beforeunload",e=>{if(writeFailed){e.preventDefault();e.returnValue=""}});
-    async function saveData(data){
+    // Nur das lokale Projekt enthält Notizen. Jede Speicherung gleicht die
+    // Fassungen direkt in der Schreibtransaktion mit dem letzten Stand ab.
+    const pendingNotes=new Set();
+    function noteLog(slide){
+      if(Array.isArray(slide?.noteLog)&&slide.noteLog.length)return slide.noteLog;
+      return slide?.notes?[{at:0,id:"initial",text:String(slide.notes)}]:[]
+    }
+    function joinNotes(slide,source){
+      const all=new Map();
+      for(const row of [...noteLog(slide),...noteLog(source)]){
+        if(!row||!Number.isSafeInteger(row.at)||typeof row.id!=="string"||typeof row.text!=="string")continue;
+        all.set(JSON.stringify([row.at,row.id,row.text]),row)
+      }
+      const versions=[...all.values()].sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id)||a.text.localeCompare(b.text));
+      slide.noteLog=versions;slide.notes=versions.at(-1)?.text||""
+    }
+    function mergeNotes(target,source){
+      if(!source?.deck?.slides)return;
+      const byId=new Map(source.deck.slides.map(s=>[s.id,s]));
+      for(const slide of target.deck.slides)joinNotes(slide,byId.get(slide.id))
+    }
+    function editNote(slide,text){
+      const log=noteLog(slide).slice();
+      if(pendingNotes.has(log.at(-1)?.id))pendingNotes.delete(log.pop().id);
+      const version={at:Math.max(Date.now(),(log.at(-1)?.at||0)+1),id:uid(),text};
+      pendingNotes.add(version.id);
+      slide.notes=text;slide.noteLog=[...log,version]
+    }
+    function displayNotes(slide){
+      if(audience||isPresenter)return;
+      const editor=$("#slNotes");
+      if(document.activeElement!==editor||editor.dataset.slide!==slide.id)editor.value=slide.notes||"";
+      editor.dataset.slide=slide.id;
+      const history=noteLog(slide).slice(0,-1).reverse();
+      $("#noteHistory").hidden=!history.length;
+      $("#historyTitle").textContent="Lokaler Notizverlauf ("+history.length+")";
+      const list=$("#versions");list.replaceChildren();
+      for(const item of history){
+        const button=document.createElement("button");
+        button.className="btn";button.style.cssText="display:block;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;margin-block:5px;height:auto;text-align:left";
+        button.textContent="Übernehmen · "+(item.at?new Date(item.at).toLocaleString("de-DE"):"Ausgangsfassung")+"\n"+(item.text||"(Leer)");
+        button.onclick=()=>{editNote(slide,item.text);markDirty(false);displayNotes(slide);editor.focus();toast("Fassung übernommen")};
+        list.append(button)
+      }
+    }
+    $("#slNotes").onblur=()=>{if(!audience&&state.deck.slides.length)$("#slNotes").value=activeSlide().notes||""};
+    async function saveData(data,replace=false){
+      pendingNotes.clear();
       const backup=LS_KEY,recovery=backup+":recovery";
       let db,old;
       try{old=localStorage.getItem(recovery)}catch{}
@@ -576,12 +714,22 @@
         await new Promise((resolve,reject)=>{
           const tx=db.transaction(STORE,"readwrite");
           tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);
-          tx.objectStore(STORE).put({key:"current",data})
+          const store=tx.objectStore(STORE);
+          const current=store.get("current");
+          current.onsuccess=()=>{
+            if(!replace){
+              mergeNotes(data,current.result?.data);
+              if(old)try{mergeNotes(data,JSON.parse(old))}catch{}
+            }
+            store.put({key:"current",data})
+          }
         });
         try{if(old&&localStorage.getItem(recovery)===old)localStorage.removeItem(recovery)}catch{}
         return writeResult(true)
       }catch{
         try{
+          const pending=localStorage.getItem(recovery);
+          if(pending&&!replace)mergeNotes(data,JSON.parse(pending));
           localStorage.setItem(recovery,JSON.stringify(data));
           return writeResult(true)
         }catch{return writeResult(false)}
@@ -777,14 +925,18 @@
       return state.deck.slides[idx];
     }
 
-    function markDirty(broadcast = true) {
+    let replacing=false;
+    function markDirty(broadcast = true,replace=false) {
+      replacing||=replace;
       state.updatedAt = Date.now();
       const pill = $("#saveStatus");
       if (pill) { pill.className = "pill"; pill.innerHTML = '<span class="dot"></span>Speichere...'; }
       clearTimeout(saveTimer);
       saveTimer = setTimeout(async () => {
-        if(!await saveData(state))return;
-        if(!isPresenter)bc?.postMessage({type:"NOTES_SAVED",sender:NODE_ID});
+        const reset=replacing;replacing=false;
+        if(!await saveData(state,reset))return;
+        if(!isPresenter)displayNotes(activeSlide());
+        if(!isPresenter)bc?.postMessage({type:"NOTES_SAVED",reset,sender:NODE_ID});
         if (pill) { pill.className = "pill ok"; pill.innerHTML = '<span class="dot"></span>Lokal gespeichert'; }
       }, 220);
       if (broadcast) broadcastState();
@@ -887,7 +1039,7 @@
       $("#slSub").value = sl.subtitle || "";
       $("#slBody").value = sl.body || "";
       $("#slCol2").value = sl.col2 || "";
-      $("#slNotes").value = sl.notes || "";
+      displayNotes(sl);
 
       if (!$("#presentOverlay").classList.contains("hidden")) renderPresentOverlay();
       if (isPresenter) renderPresenterScreen();
@@ -923,7 +1075,7 @@
 
     function shared(){
       const copy=structuredClone(state);
-      for(const slide of copy.deck.slides)delete slide.notes;
+      for(const slide of copy.deck.slides){delete slide.notes;delete slide.noteLog}
       return copy
     }
     function showPublic(){
@@ -943,18 +1095,23 @@
       bc.onmessage = async (ev) => {
         const msg = ev.data;
         if (!msg || msg.sender === NODE_ID) return;
-        if(isPresenter&&msg.type==="NOTES_SAVED"){
+        if(msg.type==="NOTES_SAVED"){
           const fresh=await loadData();
           if(fresh?.deck?.slides){
-            const notes=new Map(fresh.deck.slides.map(s=>[s.id,s.notes]));
-            for(const s of state.deck.slides)s.notes=notes.get(s.id)||"";
-            renderPresenterScreen()
+            if(msg.reset)for(const sl of state.deck.slides){delete sl.noteLog;delete sl.notes}
+            mergeNotes(state,fresh);
+            if(isPresenter)renderPresenterScreen();else displayNotes(activeSlide())
           }
           return
         }
-        if (msg.type === "STATE" && msg.state) {
-          const notes=new Map(state.deck.slides.map(s=>[s.id,s.notes]));
-          state=msg.state;for(const s of state.deck.slides)s.notes=notes.get(s.id)||"";
+        if (msg.type === "STATE" && validProject(msg.state)) {
+          const incoming=msg.state;
+          for(const sl of incoming.deck.slides){delete sl.notes;delete sl.noteLog}
+          const sync=applyRemovals(state.deck,incoming.deck,["slides"]);
+          if(!sync.theirs.slides.length)return;
+          incoming.deck=sync.theirs;
+          mergeNotes(incoming,state);
+          state=incoming;
           renderAll();
         }
         else if (msg.type === "SLIDE_IDX" && typeof msg.idx === "number") { if(!state.deck.slides[msg.idx])return;state.activeSlideIdx = msg.idx; renderSlides();showPublic(); }
@@ -1035,8 +1192,9 @@
       return Array.isArray(data?.documents)&&!!data.documents.length&&data.documents.every(d=>d&&typeof d.id==="string"&&typeof d.title==="string")&&
         Array.isArray(data.deck?.slides)&&!!data.deck.slides.length&&data.deck.slides.every(x=>x&&typeof x.id==="string"&&typeof x.title==="string")
     }
-    function mergeState(inc) {
-      if (!inc) return 0;
+    function mergeState(inc,fromFile=false) {
+      if(!validProject(inc))throw Error("Projekt unvollständig");
+      if(!fromFile)for(const slide of inc.deck.slides){delete slide.noteLog;delete slide.notes}
       let count = 0;
       if (Array.isArray(inc.documents)) {
         for (const d of inc.documents) {
@@ -1046,14 +1204,24 @@
         }
       }
       if (inc.deck && Array.isArray(inc.deck.slides)) {
-        for (const s of inc.deck.slides) {
-          const local=state.deck.slides.find(x=>x.id===s.id);
-          if(!local){state.deck.slides.push({...s,notes:""});count++}
-          else if((s.updatedAt||0)>(local.updatedAt||0)){Object.assign(local,s,{notes:local.notes});count++}
+        const sync=applyRemovals(state.deck,inc.deck,["slides"]);
+        if(sync.ours.slides.length||sync.theirs.slides.length){
+          count+=sync.count;state.deck=sync.ours;
+          for(const s of sync.theirs.slides){
+            const local=state.deck.slides.find(x=>x.id===s.id);
+            if(!local){state.deck.slides.push({...s,notes:s.notes||""});count++}
+            else {
+              if(fromFile)joinNotes(local,s);
+              if((s.updatedAt||0)>(local.updatedAt||0)){
+                Object.assign(local,s,{notes:local.notes,noteLog:local.noteLog});count++
+              }
+            }
+          }
         }
+        activeSlide()
       }
       state.updatedAt = Date.now();
-      saveData(state);
+      markDirty(false);
       return count;
     }
 
@@ -1147,7 +1315,9 @@
 
       const bindSlideField = (sel, key) => {
         $(sel).oninput = (e) => {
-          const sl = activeSlide(); sl[key] = e.target.value; state.deck.updatedAt = Date.now();if(key!=="notes")sl.updatedAt=state.deck.updatedAt;
+          const sl = activeSlide();
+          if(key==="notes"){editNote(sl,e.target.value);markDirty(false);return}
+          sl[key] = e.target.value; state.deck.updatedAt = Date.now();if(key!=="notes")sl.updatedAt=state.deck.updatedAt;
           markDirty(); renderSlides();
         };
       };
@@ -1173,6 +1343,7 @@
       };
       $("#btnSlideDel").onclick = () => {
         if (state.deck.slides.length <= 1) return toast("Mindestens eine Folie erforderlich.");
+        removal(state.deck,"slides",activeSlide());
         state.deck.slides.splice(state.activeSlideIdx, 1);
         state.activeSlideIdx = Math.max(0, state.activeSlideIdx - 1);
         markDirty(); renderSlides();
@@ -1247,17 +1418,17 @@
       $("#btnExpJson").onclick = () => download("dokument-praesentations-studio.json", JSON.stringify(state, null, 2), "application/json");
       $("#fileJsonReplace").onchange = async (e) => {
         const f = e.target.files[0]; if (!f) return;
-        try { const p = JSON.parse(await f.text()); if(!validProject(p))throw Error("Ungültig");if(!confirm("Lokales Projekt ersetzen?"))return;state=p; markDirty(); renderAll(); toast("Projekt geladen."); $("#exportDialog").close(); }
+        try { const p = JSON.parse(await f.text()); if(!validProject(p))throw Error("Ungültig");if(!confirm("Lokales Projekt ersetzen?"))return;state=p; markDirty(true,true); renderAll(); toast("Projekt geladen."); $("#exportDialog").close(); }
         catch (err) { toast("Fehler: " + err.message); }
         e.target.value = "";
       };
       $("#fileJsonMerge").onchange = async (e) => {
         const f = e.target.files[0]; if (!f) return;
-        try { const n = mergeState(JSON.parse(await f.text())); renderAll(); toast(n + " Elemente zusammengeführt."); $("#exportDialog").close(); }
+        try { const n = mergeState(JSON.parse(await f.text()),true); renderAll(); toast(n + " Elemente zusammengeführt."); $("#exportDialog").close(); }
         catch (err) { toast("Fehler: " + err.message); }
         e.target.value = "";
       };
-      $("#btnResetSample").onclick = () => { if(!confirm("Projekt durch Beispiel ersetzen?"))return;state = createSampleState(); markDirty(); renderAll(); toast("Beispieldaten geladen."); $("#exportDialog").close(); };
+      $("#btnResetSample").onclick = () => { if(!confirm("Projekt durch Beispiel ersetzen?"))return;state = createSampleState(); markDirty(true,true); renderAll(); toast("Beispieldaten geladen."); $("#exportDialog").close(); };
     } else {
       $("#mainApp").classList.add("hidden");
       $("#presenterView").classList.remove("hidden");
@@ -1294,7 +1465,12 @@
   (() => {
     const register=(name,description,execute,schema={},readOnlyHint=true)=>{
       const inputSchema={type:'object',properties:schema,additionalProperties:false,required:Object.keys(schema)};
-      const props={description,inputSchema,annotations:{readOnlyHint}};
+      const fields={"get_document_stats": ["documents", "slides"]}[name];
+      const properties=Object.fromEntries(fields.map(key=>[key,
+        ["requested","valid"].includes(key)?{type:"boolean"}:{type:"integer",minimum:0}
+      ]));
+      const outputSchema={type:"object",properties,required:fields,additionalProperties:false};
+      const props={description,inputSchema,outputSchema,annotations:{readOnlyHint}};
       try {
         const registered=typeof window.toolManager?.registerTool==='function'
           ? window.toolManager.registerTool({name,naturalLanguageProperties:{...props,title:description},execute})
