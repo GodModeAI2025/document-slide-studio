@@ -205,7 +205,65 @@
       .doc-grid, .slide-grid { display: block; }
       .card { border: 0; box-shadow: none; padding: 0; }
     }
-  </style>
+
+    [hidden]{display:none!important}
+    :root{--signal:#633bd3;--key:#5536c5;--onkey:white;--ring:#502bb1}
+    :focus-visible{outline:3px solid var(--ring)!important;outline-offset:3px}
+    :is(button,input,textarea,select){max-width:100%;min-width:0}
+    button{touch-action:manipulation;justify-content:center;overflow-wrap:anywhere;transition:background-color .14s,transform .15s}
+    button:active:not(:disabled){transform:scale(.97);filter:brightness(.91);transition:none}
+    button:disabled{cursor:default}
+    dialog{max-width:calc(100vw - 20px)!important;max-height:88dvh;overflow:auto;overscroll-behavior:contain;color:var(--ink);background:var(--surface)}
+    :is(.card,.stack,.brand,header>*,nav,.row>*,.api-grid>*,.doc-grid>*,.builder-grid>*,.slide-grid>*,.poll-grid>*,main,section,aside){min-width:0;overflow-wrap:anywhere}
+    .card,nav,.brand,canvas,audio,video{max-width:100%}
+    nav.tabs,nav.view-tabs{flex-wrap:wrap;max-width:100%}
+    nav button[aria-selected=true]{font-weight:700}
+    .stage-title{color:var(--key)!important}
+    .brand h1{letter-spacing:-.02em}
+    .field-item,.field-row,.cal-nav,.top-actions,.toolbar{flex-wrap:wrap}
+    @media screen and (max-width:980px){
+      header.topbar,body>header{position:relative!important;top:auto;padding:10px 12px}
+      main.wrap,body>main{padding:12px}
+      .card{padding:14px}
+      .doc-grid,.slide-grid,.api-grid,.builder-grid,.poll-grid{grid-template-columns:minmax(0,1fr)}
+      .row>*{min-width:min(100%,165px)!important}
+      .brand{flex-wrap:wrap}
+      nav.tabs,nav.view-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr));width:100%}
+      nav.tabs button,nav.view-tabs button{white-space:normal;padding:6px;line-height:1.25}
+      #workbookTitle{width:min(100%,15rem)!important}
+      .card:has(table),.card:has(canvas),.card:has(.month-grid){overflow-x:auto}
+      .scale-row{grid-template-columns:repeat(5,minmax(0,1fr))}
+      .slide-form{grid-template-columns:minmax(0,1fr)}
+    }
+    @media (pointer:coarse),(max-width:600px){
+      button,select,input:not([type=checkbox],[type=radio],[type=hidden]){min-height:44px}
+      button{min-width:min(44px,100%)}
+      input,select,textarea{font-size:1rem}
+    }
+    @media screen and (prefers-color-scheme:dark){
+      :root{color-scheme:dark;--bg:#14131c;--surface:#201f2c;--ink:#f6f5ff;--sub:#c6c3d6;--edge:#535164;--brand:#cabaff;--accent:#cdbfff;--deep:#e7dfff;--pale:#383059;--key:#d0c0ff;--ring:#e8c9ff;--teal:#7ce6ce;--teal-bg:#133e38;--teal-pale:#133e38;--error:#ffa7be;--error-pale:#53213a;--error-bg:#53213a;--amber:#ffd993;--amber-bg:#493413;--warn:#ffd993;--warn-pale:#493413;--blue:#abd2ff;--blue-bg:#1a3459;--sky:#abd2ff;--sky-bg:#1a3459;--shadow:0 2px 6px #0002}
+      body>header,header.topbar,dialog,.card,.panel,nav.tabs button[aria-selected=true],nav.view-tabs button[aria-selected=true],.sidebar,th,td,.stage-col,.kanban-col,.cal-cell,.month-cell,.page,.editor,.day-cell,.lane,.col,.column,.doc-item,.table-wrap{background-color:var(--surface)}
+      :is(.btn-primary,.primary,.brand-icon,.logo,.btn.primary,button.primary,button.active,.btn-p,.active .badge){background:#6741cc!important;color:white!important}
+      input,textarea,select,[contenteditable=true]{background-color:var(--bg);color:var(--ink)}
+      ::placeholder{color:var(--sub)}
+      .btn-pale:hover,button:not(.btn-primary):not(.primary):hover{background:var(--pale);color:var(--deep)}
+      .toast,#toast{background:#39314f;color:white}
+      .slide-canvas,.din-page{color:#211f28}
+    }
+    .field-controls{flex-wrap:wrap;max-width:100%}
+    .field-item>*{min-width:0;max-width:100%}
+    @media screen and (prefers-color-scheme:dark){
+      .month-cell.other,.cal-cell.other,.k-col,table.sheet-grid th,table.sheet-grid th:first-child,table.sheet-grid td:first-child,.field-item.active .field-type-badge{background:var(--bg)!important}
+      .cal-cell.today,table.sheet-grid td.selected,.month-cell:hover,.week-slot:hover,tr:hover td{background:var(--pale)!important}
+      .month-cell.today .day-num,.btn.primary,.btn.active,#btnTimerSave{background:#5135ad!important;color:#fff}
+      #btnTimerSave{background:#14604f!important}
+      button.active small,button[aria-pressed=true] small{color:inherit!important}
+    }
+    @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}button:active{transform:none!important}}
+    @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){body>header,header.topbar,dialog{background:var(--surface)!important;backdrop-filter:none!important}dialog::backdrop{background:#15121f}}
+    @media (prefers-contrast:more){:root{--edge:currentColor;--sub:var(--ink)}button,input,textarea,select{border:1px solid currentColor!important}}
+    @media print{dialog{overflow:visible;max-height:none;max-width:none}}
+</style>
 </head>
 <body>
   <div id="mainApp">
@@ -470,6 +528,7 @@
     const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
     const uid = () => (crypto.randomUUID ? crypto.randomUUID() : "id-" + Math.random().toString(36).slice(2) + Date.now().toString(36));
     const NODE_ID = uid();
+    const audience=new URLSearchParams(location.search).has("audience");
     const isPresenter = new URLSearchParams(location.search).get("presenter") === "1";
 
     let toastTimer = null;
@@ -580,7 +639,8 @@
       const inline = (t) => esc(t)
         .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
         .replace(/\*([^*]+)\*/g, "<em>$1</em>")
-        .replace(CODE_RX, "<code>$1</code>");
+        .replace(CODE_RX, "<code>$1</code>")
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" rel="noopener noreferrer">$1</a>');
       const closeUl = () => { if (inUl) { out.push("</ul>"); inUl = false; } };
       for (const raw of lines) {
         const line = raw.trim();
@@ -612,6 +672,7 @@
         const inner = Array.from(node.childNodes).map(walkInline).join("");
         if (tag === "strong" || tag === "b") return "**" + inner + "**";
         if (tag === "em" || tag === "i") return "*" + inner + "*";
+        if(tag==="a"&&/^https?:/.test(node.protocol))return "["+inner+"]("+node.getAttribute("href")+")";
         if (tag === "code") return tick + inner + tick;
         if (tag === "br") return "\n";
         return inner;
@@ -693,6 +754,7 @@
       clearTimeout(saveTimer);
       saveTimer = setTimeout(async () => {
         await saveData(state);
+        if(!isPresenter)bc?.postMessage({type:"NOTES_SAVED",sender:NODE_ID});
         if (pill) { pill.className = "pill ok"; pill.innerHTML = '<span class="dot"></span>Lokal gespeichert'; }
       }, 220);
       if (broadcast) broadcastState();
@@ -829,16 +891,46 @@
       }
     }
 
-    const bc = "BroadcastChannel" in window ? new BroadcastChannel("document-slide-studio-sync") : null;
+    function shared(){
+      const copy=structuredClone(state);
+      for(const slide of copy.deck.slides)delete slide.notes;
+      return copy
+    }
+    function showPublic(){
+      if(audience||isPresenter)return;
+      const {deck,activeSlideIdx}=shared();
+      screenChannel?.postMessage({type:"PUBLIC_SLIDE",deck,idx:activeSlideIdx,sender:NODE_ID})
+    }
+    const screenChannel="BroadcastChannel" in window?new BroadcastChannel("document-slide-studio-audience"):null;
+    const bc = !audience&&"BroadcastChannel" in window ? new BroadcastChannel("document-slide-studio-sync") : null;
+    if(screenChannel)screenChannel.onmessage=({data:msg})=>{
+      if(!msg||msg.sender===NODE_ID)return;
+      if(audience&&msg.type==="PUBLIC_SLIDE"&&msg.deck?.slides?.length&&msg.deck.slides[msg.idx]){
+        state.deck=msg.deck;state.activeSlideIdx=msg.idx;renderPresentOverlay()
+      }else if(msg.type==="READY")showPublic()
+    };
     if (bc) {
-      bc.onmessage = (ev) => {
+      bc.onmessage = async (ev) => {
         const msg = ev.data;
         if (!msg || msg.sender === NODE_ID) return;
-        if (msg.type === "STATE" && msg.state) { state = msg.state; renderAll(); }
-        else if (msg.type === "SLIDE_IDX" && typeof msg.idx === "number") { state.activeSlideIdx = msg.idx; renderSlides(); }
+        if(isPresenter&&msg.type==="NOTES_SAVED"){
+          const fresh=await loadData();
+          if(fresh?.deck?.slides){
+            const notes=new Map(fresh.deck.slides.map(s=>[s.id,s.notes]));
+            for(const s of state.deck.slides)s.notes=notes.get(s.id)||"";
+            renderPresenterScreen()
+          }
+          return
+        }
+        if (msg.type === "STATE" && msg.state) {
+          const notes=new Map(state.deck.slides.map(s=>[s.id,s.notes]));
+          state=msg.state;for(const s of state.deck.slides)s.notes=notes.get(s.id)||"";
+          renderAll();
+        }
+        else if (msg.type === "SLIDE_IDX" && typeof msg.idx === "number") { if(!state.deck.slides[msg.idx])return;state.activeSlideIdx = msg.idx; renderSlides();showPublic(); }
       };
     }
-    function broadcastSlideIdx() { if (bc) bc.postMessage({ type: "SLIDE_IDX", sender: NODE_ID, idx: state.activeSlideIdx }); }
+    function broadcastSlideIdx() {showPublic(); if (bc) bc.postMessage({ type: "SLIDE_IDX", sender: NODE_ID, idx: state.activeSlideIdx }); }
 
     let rtcPc = null, rtcDc = null;
     function setupRtc(dc) {
@@ -847,7 +939,7 @@
         $("#rtcLog").textContent = "Status: P2P verbunden!";
         $("#peerStatus").classList.remove("hidden");
         toast("P2P verbunden!");
-        dc.send(JSON.stringify({ type: "STATE", sender: NODE_ID, state }));
+        dc.send(JSON.stringify({ type: "STATE", sender: NODE_ID, state:shared() }));
       };
       dc.onclose = () => { $("#rtcLog").textContent = "Status: Getrennt."; $("#peerStatus").classList.add("hidden"); };
       dc.onmessage = (e) => {
@@ -869,8 +961,9 @@
       return pc;
     }
     function broadcastState() {
-      if (bc) bc.postMessage({ type: "STATE", sender: NODE_ID, state });
-      if (rtcDc && rtcDc.readyState === "open") { try { rtcDc.send(JSON.stringify({ type: "STATE", sender: NODE_ID, state })); } catch {} }
+      showPublic();
+      if (bc) bc.postMessage({ type: "STATE", sender: NODE_ID, state:shared() });
+      if (rtcDc && rtcDc.readyState === "open") { try { rtcDc.send(JSON.stringify({ type: "STATE", sender: NODE_ID, state:shared() })); } catch {} }
     }
 
     async function encodeHash(obj) {
@@ -900,7 +993,7 @@
           text = await new Response(ds.readable).text();
         } else text = new TextDecoder().decode(bytes);
         const parsed = JSON.parse(text);
-        if (parsed && Array.isArray(parsed.documents)) {
+        if (validProject(parsed)&&confirm("Geteiltes Projekt öffnen? Änderungen können dein lokales Projekt ersetzen.")) {
           state = parsed; history.replaceState(null, "", location.pathname + location.search);
           toast("Snapshot aus Link geladen."); return true;
         }
@@ -908,6 +1001,10 @@
       return false;
     }
 
+    function validProject(data){
+      return Array.isArray(data?.documents)&&!!data.documents.length&&data.documents.every(d=>d&&typeof d.id==="string"&&typeof d.title==="string")&&
+        Array.isArray(data.deck?.slides)&&!!data.deck.slides.length&&data.deck.slides.every(x=>x&&typeof x.id==="string"&&typeof x.title==="string")
+    }
     function mergeState(inc) {
       if (!inc) return 0;
       let count = 0;
@@ -920,7 +1017,9 @@
       }
       if (inc.deck && Array.isArray(inc.deck.slides)) {
         for (const s of inc.deck.slides) {
-          if (!state.deck.slides.some(x => x.id === s.id)) { state.deck.slides.push(s); count++; }
+          const local=state.deck.slides.find(x=>x.id===s.id);
+          if(!local){state.deck.slides.push({...s,notes:""});count++}
+          else if((s.updatedAt||0)>(local.updatedAt||0)){Object.assign(local,s,{notes:local.notes});count++}
         }
       }
       state.updatedAt = Date.now();
@@ -940,7 +1039,10 @@
       renderSlides();
     }
 
-    if (!isPresenter) {
+    if(audience){
+      $("#mainApp").remove();$("#presenterView").remove();
+      document.body.addEventListener("keydown",e=>{if(e.key==="Escape")window.close()});
+    }else if (!isPresenter) {
       $$("nav.view-tabs button").forEach(btn => {
         btn.onclick = () => {
           activeView = btn.dataset.view;
@@ -983,6 +1085,7 @@
       };
 
       $("#btnToggleMd").onclick = () => {
+        if(mdMode&&/(^~~~|^\x60{3}|^ *\||!\[|^ *\d+\.)/m.test(activeDoc().markdown)&&!confirm("Tabellen, Codeblöcke, Bilder und nummerierte Listen können beim visuellen Bearbeiten Formatierungen verlieren. Fortfahren?"))return;
         mdMode = !mdMode;
         $("#btnToggleMd").classList.toggle("active", mdMode);
         $("#wysiwygEditor").classList.toggle("hidden", mdMode);
@@ -1014,7 +1117,7 @@
 
       const bindSlideField = (sel, key) => {
         $(sel).oninput = (e) => {
-          const sl = activeSlide(); sl[key] = e.target.value; state.deck.updatedAt = Date.now();
+          const sl = activeSlide(); sl[key] = e.target.value; state.deck.updatedAt = Date.now();if(key!=="notes")sl.updatedAt=state.deck.updatedAt;
           markDirty(); renderSlides();
         };
       };
@@ -1063,9 +1166,14 @@
       $("#btnPresExit").onclick = () => $("#presentOverlay").classList.add("hidden");
       $("#btnPresPrev").onclick = () => stepSlide(-1);
       $("#btnPresNext").onclick = () => stepSlide(1);
-      $("#btnOpenPresenter").onclick = () => {
-        const u = new URL(location.href); u.searchParams.set("presenter", "1");
-        window.open(u.toString(), "_blank");
+      const openAudience=document.createElement("button");openAudience.className="btn";openAudience.textContent="Publikumsfenster";
+      openAudience.id="openAudience";$("#btnOpenPresenter").after(openAudience);
+      openAudience.onclick=()=>{const u=new URL(location.href);u.search="?audience=1";u.hash="";window.open(u.href,"_blank","noopener")};
+      $("#btnOpenPresenter").onclick = async () => {
+        const u=new URL(location.href);u.hash="";u.searchParams.set("presenter","1");
+        const tab=window.open("about:blank","_blank");
+        if(!tab)return toast("Bitte Pop-ups für die Referentenansicht erlauben.");
+        await saveData(state);tab.location.replace(u.href);
       };
       document.addEventListener("keydown", (e) => {
         if ($("#presentOverlay").classList.contains("hidden")) return;
@@ -1092,7 +1200,7 @@
         catch (e) { $("#rtcLog").textContent = "Fehler: " + e.message; }
       };
       $("#btnShareHash").onclick = async () => {
-        const url = location.origin + location.pathname + await encodeHash(state);
+        const url = location.href.split("#")[0]+await encodeHash(shared());
         $("#shareHashOut").value = url;
         try { await navigator.clipboard.writeText(url); toast("Link kopiert!"); } catch { toast("Link erstellt."); }
       };
@@ -1109,7 +1217,7 @@
       $("#btnExpJson").onclick = () => download("dokument-praesentations-studio.json", JSON.stringify(state, null, 2), "application/json");
       $("#fileJsonReplace").onchange = async (e) => {
         const f = e.target.files[0]; if (!f) return;
-        try { const p = JSON.parse(await f.text()); if (!Array.isArray(p.documents)) throw new Error("Ungültig"); state = p; markDirty(); renderAll(); toast("Projekt geladen."); $("#exportDialog").close(); }
+        try { const p = JSON.parse(await f.text()); if(!validProject(p))throw Error("Ungültig");if(!confirm("Lokales Projekt ersetzen?"))return;state=p; markDirty(); renderAll(); toast("Projekt geladen."); $("#exportDialog").close(); }
         catch (err) { toast("Fehler: " + err.message); }
         e.target.value = "";
       };
@@ -1119,7 +1227,7 @@
         catch (err) { toast("Fehler: " + err.message); }
         e.target.value = "";
       };
-      $("#btnResetSample").onclick = () => { state = createSampleState(); markDirty(); renderAll(); toast("Beispieldaten geladen."); $("#exportDialog").close(); };
+      $("#btnResetSample").onclick = () => { if(!confirm("Projekt durch Beispiel ersetzen?"))return;state = createSampleState(); markDirty(); renderAll(); toast("Beispieldaten geladen."); $("#exportDialog").close(); };
     } else {
       $("#mainApp").classList.add("hidden");
       $("#presenterView").classList.remove("hidden");
@@ -1136,6 +1244,13 @@
     }
 
     (async () => {
+      if(audience){
+        state.documents=[];state.deck.slides=[];
+        $("#presentOverlay").classList.remove("hidden");
+        $("#presentOverlay").querySelectorAll("button").forEach(b=>b.remove());
+        $("#presCounter").textContent="Warte auf Freigabe …";
+        screenChannel?.postMessage({type:"READY",sender:NODE_ID});return
+      }
       const fromHash = await tryLoadHash();
       if (!fromHash) {
         const saved = await loadData();
@@ -1143,79 +1258,44 @@
       }
       renderAll();
     })();
-  
-  /* ===== Progressive WebMCP Adapter (W3C toolManager + Chrome modelContext) ===== */
-  (function registerWebMcpTools() {
-    const tools = [
-      {
-        name: "get_document_stats",
-        title: "Dokument-Statistiken abrufen",
-        description: "Liefert Wortzahl, Zeichenzahl und Lesbarkeits-Kennzahlen für alle oder das aktive Dokument.",
-        inputSchema: { type: "object", properties: {} },
-        annotations: { readOnlyHint: true, consequentialHint: false },
-        execute: async () => {
-          const docs = (state && state.documents) || [];
-          const active = typeof activeDoc === "function" ? activeDoc() : docs[0];
-          const analysis = active && typeof analyzeText === "function" ? analyzeText(active.markdown || "") : null;
-          return { documentCount: docs.length, activeDocId: active ? active.id : null, activeTitle: active ? active.title : "", analysis, documents: docs.map(d => ({ id: d.id, title: d.title, chars: (d.markdown || "").length })) };
-        }
-      },
-      {
-        name: "list_slides",
-        title: "Präsentationsfolien auflisten",
-        description: "Listet alle Folien des aktuellen Decks mit Layout und Titel.",
-        inputSchema: { type: "object", properties: {} },
-        annotations: { readOnlyHint: true, consequentialHint: false },
-        execute: async () => {
-          const slides = (state && state.deck && state.deck.slides) || [];
-          return { deckTitle: state && state.deck ? state.deck.title : "", slideCount: slides.length, slides: slides.map((s, idx) => ({ index: idx + 1, id: s.id, layout: s.layout, title: s.title, kicker: s.kicker || "" })) };
-        }
-      }
-    ];
-    try {
-      Object.defineProperty(window, "__WEBMCP_TOOLS__", {
-        value: Object.freeze(tools.map(t => Object.freeze({
-          app: "document-slide-studio",
-          name: t.name,
-          title: t.title,
-          description: t.description,
-          inputSchema: t.inputSchema,
-          annotations: t.annotations
-        }))),
-        writable: false,
-        configurable: true
-      });
-    } catch (_) {}
-    for (const t of tools) {
+
+
+  // Nur Zähler. Keine fremden Eingaben in gespeicherten Inhalten suchen.
+  (() => {
+    const register=(name,description,execute,schema={},readOnlyHint=true)=>{
+      const inputSchema={type:'object',properties:schema,additionalProperties:false,required:Object.keys(schema)};
+      const props={description,inputSchema,annotations:{readOnlyHint}};
       try {
-        if (typeof window !== "undefined" && window.toolManager && typeof window.toolManager.registerTool === "function") {
-          window.toolManager.registerTool({
-            name: t.name,
-            naturalLanguageProperties: {
-              title: t.title,
-              description: t.description,
-              inputSchema: t.inputSchema,
-              annotations: t.annotations
-            },
-            execute: t.execute
-          });
-        }
-      } catch (_) {}
-      try {
-        if (typeof document !== "undefined" && document.modelContext && typeof document.modelContext.registerTool === "function") {
-          document.modelContext.registerTool({
-            name: t.name,
-            description: t.description,
-            inputSchema: t.inputSchema,
-            annotations: t.annotations,
-            execute: t.execute
-          });
-        }
-      } catch (_) {}
-    }
+        const registered=typeof window.toolManager?.registerTool==='function'
+          ? window.toolManager.registerTool({name,naturalLanguageProperties:{...props,title:description},execute})
+          : document.modelContext?.registerTool?.({name,...props,execute});
+        Promise.resolve(registered).catch(()=>console.warn('Werkzeug nicht verfügbar',name))
+      } catch {console.warn('Werkzeug nicht verfügbar',name)}
+    };
+    register('get_document_stats','Dokumente und Folien zählen',async(input={})=>{return {documents:state.documents.length,slides:state.deck.slides.length}});
   })();
+
 
 })();
   </script>
+<script>
+  // Native Schaltflächen sowie per Tastatur erreichbare dynamische Zeilen
+  (() => {
+    const prepare = root => {
+      for (const el of root.querySelectorAll('button[title],.col-item,.doc-item,.deal-card,.task-card,.ev-chip,.post-chip,.note-item,.field-item,[draggable=true],.lib-item')) {
+        if(el.matches('button')){if(!el.getAttribute('aria-label') && el.textContent.trim().length<3) el.setAttribute('aria-label',el.title)}
+        else if(!el.hasAttribute('tabindex')){el.tabIndex=0;el.dataset.keyClick='';}
+      }
+    };
+    prepare(document);
+    new MutationObserver(rs=>{if(rs.some(r=>[...r.addedNodes].some(n=>n.nodeType===1)))prepare(document)}).observe(document.body,{subtree:true,childList:true});
+    document.addEventListener('keydown',e=>{
+      if(e.target.matches('[data-key-click]')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.click()}
+    });
+    let last;
+    document.addEventListener('click',e=>{if(!e.target.closest('dialog')) last=e.target.closest('button,[tabindex]')},true);
+    document.addEventListener('close',e=>{if(!document.querySelector('dialog[open]')&&last?.isConnected)last.focus()},true);
+  })();
+</script>
 </body>
 </html>
