@@ -302,7 +302,7 @@
         <aside class="card sidebar-card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <h3 style="margin:0;">Dokumente</h3>
-            <button id="btnNewDoc" class="btn sm primary">+ Neu</button>
+            <button id="btnNewDoc" class="btn sm primary">+ Neues Dokument</button>
           </div>
           <div id="docList" class="doc-list"></div>
           <h3>Gliederung</h3>
@@ -457,7 +457,7 @@
         <div id="pvTimer" class="timer-display">00:00</div>
         <div style="display:flex;gap:8px;margin-top:8px;">
           <button id="pvTimerToggle" class="btn sm primary">Start / Pause</button>
-          <button id="pvTimerReset" class="btn sm">Zurücksetzen</button>
+          <button id="pvTimerReset" aria-label="Vortragszeit zurücksetzen" class="btn sm">Zurücksetzen</button>
         </div>
       </div>
       <div>
@@ -1098,6 +1098,8 @@
       thumbs.innerHTML = "";
       slides.forEach((s, i) => {
         const div = document.createElement("button");
+        div.setAttribute("aria-label","Folie "+(i+1)+" öffnen");
+        div.setAttribute("aria-pressed",String(i===idx));
         div.className = "slide-thumb" + (i === idx ? " active" : "");
         div.innerHTML = '<div class="slide-thumb-num">Folie ' + (i + 1) + '</div><div class="slide-thumb-title">' + esc(s.title || "Ohne Titel") + "</div>";
         div.onclick = () => { state.activeSlideIdx = i; renderSlides(); broadcastSlideIdx(); };
