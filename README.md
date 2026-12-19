@@ -1,26 +1,21 @@
-# Dokumenten-, Schreib- & Präsentations-Studio (document-slide-studio)
+# DokuFolie Studio
 
-Ein zweigleisiges, vollständig lokal im Browser lauffähiges Schreib- und Präsentations-Studio: Rich-Text-/Markdown-Dokumenteneditor mit deutscher Lesbarkeitsanalyse, Gliederungs-Sidebar und A4-Drucklayout sowie ein Folien-Editor mit synchronisierter Referentenansicht (Presenter View) über `BroadcastChannel`.
+Das Publikumsfenster erhält Folien und aktuellen Index. Referenten bleiben im eigenen Browserprofil. Ein vollständiges lokales JSON-Backup enthält private Notizen. Markdown mit komplexen Elementen vor visuellen Änderungen separat sichern.
 
-## In einer Minute ausprobieren
+## Bedienung
 
-1. Öffnen Sie `index.html` direkt per Doppelklick im Browser.
-2. Im **Dokument-Editor** bearbeiten Sie das vorinstallierte Beispiel-Dokument (*KI-Einführung im Mittelstand – Leitfaden 2026*) wahlweise visuell (WYSIWYG) oder als Markdown, beobachten die Live-Lesbarkeitsanalyse (Flesch-Index Deutsch) und springen über die Gliederung zu Abschnitten.
-3. Im **Präsentations-Modus** gestalten Sie Folien mit Layouts, Themes und Sprechernotizen, starten den Vollbild-Vortrag oder öffnen die **Referentenansicht** im zweiten Tab mit automatischer Live-Synchronisation und Vortrags-Timer.
+Wähle die öffentliche Präsentation für das Publikum. Die Referentenansicht liest Notizen aus dem lokalen Profil. Für die spätere Bearbeitung vor dem Teilen eine vollständige private Sicherung herunterladen. Nur „Nachrichtenkanal offen“ bestätigt eine aufgebaute Direktverbindung. Für ein neues Angebot zuerst die alte Verbindung beenden. Im lokalen Chromium-Test werden die Daten manuell ohne externen STUN-Server ausgetauscht. Die Bedienung mit Tastatur und kleinen Bildschirmen wird durch angepasste Beschriftungen und Rückmeldungen unterstützt.
 
-## Funktionsumfang
+## Lokal öffnen
 
-- **Dokument-Editor:** Formatierungsleiste (Überschriften H1–H3, Fett, Kursiv, Listen, Zitate, Trennlinien), nahtloser **WYSIWYG ↔ Markdown-Umschalter**, automatische Gliederungs-Sidebar, Mehr-Dokumente-Verwaltung und druckfertiges A4-Layout (`@media print`).
-- **Deutsche Lesbarkeits- & Stilprüfung:** Live-Berechnung von Wortzahl, Zeichen, Absätzen, Lesezeit, durchschnittlicher Satzlänge und deutschem Flesch-Lesbarkeitsindex (Amstad-Formel).
-- **Präsentations-Studio:** Foliendeck-Editor mit 4 Layouts (*Titel*, *Inhalt*, *Zwei Spalten*, *Zitat*), 3 Design-Themes, Sprechernotizen, Vollbild-Präsentation (Tastatursteuerung) und **Referentenansicht (Presenter View)** im zweiten Browser-Tab inkl. Vorschau auf die nächste Folie und Vortrags-Stoppuhr.
-- **Export & Import:** Standalone-HTML-Export, Markdown (`.md`), JSON-Backup, JSON-Merge und Browser-PDF-Druck.
-- **4-Schichten-Kollaboration:** `BroadcastChannel` (inkl. Referenten-Sync), natives WebRTC DataChannel P2P (SDP Copy/Paste + STUN/TURN), URL-Hash-Gzip-Snapshot (`CompressionStream`) und zerstörungsfreier JSON-Merge.
+Die Datei `index.html` herunterladen und direkt in einem aktuellen Browser öffnen. Für den Start wird kein Server benötigt. Die Browserdaten hängen vom Profil und vom Speicherort ab. Dateistart und Website können getrennte Bestände haben. Vor einem Browserwechsel wichtige Daten separat sichern.
 
-## Abgedeckte Top-100-Business-Kategorien
+## Zusammenarbeit
 
-- **Office & Dokumente (#1, #2, #5, #6, #7):** Textverarbeitung, kollaborative Dokumente, Präsentations-Editoren, Web-Decks mit Referentenansicht sowie Stil- und Lesbarkeitsprüfung.
+Lokale Tabs und WebRTC sind getrennte Übertragungswege. Für WebRTC werden Verbindungsdaten manuell mit der Gegenstelle ausgetauscht. Je nach Netz sind ICE-Dienste erforderlich. Inhalte von Freigabelinks und Verbindungsdaten nur an die vorgesehenen Personen weitergeben. Das gemeinsame Website-Hosting bietet keine Isolation nach Unterverzeichnis.
 
-## Datenschutz & Lizenz
+WebMCP wird abhängig von der Browserunterstützung registriert. Die Offline-Funktionen arbeiten auch ohne diese Schnittstelle.
 
-- **100 % Local-First:** Persistenz in `IndexedDB` (mit `localStorage`-Fallback), keine CDNs, kein Tracking, `<meta name="referrer" content="no-referrer">`.
-- **Lizenz:** MIT-Lizenz (siehe `LICENSE`).
+## Prüfung und Lizenz
+
+Siehe [lokale Tests](docs/TESTS.md) und [Lizenz](LICENSE).

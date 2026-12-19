@@ -30,6 +30,31 @@ async function main(engine){
   return p
  }
  try{
+ if(engine==='chromium'){
+  const leader=await page('rtc'),visitor=await page('rtc')
+
+  for(const tab of [leader,visitor]){
+   await tab.setViewportSize({width:320,height:820})
+   await tab.click('#btnCollab');await tab.fill('#iceUrl','')
+   assert.match(await tab.textContent('#rtcProgress'),/Nicht verbunden/)
+   assert.ok(await tab.isDisabled('#rtcDisconnect'))
+  }
+  await visitor.fill('#rtcRemote','{}');await visitor.click('#btnRtcAccept')
+  await visitor.waitForFunction(()=>document.querySelector('#rtcProgress').textContent.includes('vollständige Angebot'))
+  for(let i=0;i<2;i++){
+   await leader.click('#btnRtcOffer');await leader.waitForFunction(()=>document.querySelector('#rtcProgress').textContent.startsWith('Angebot bereit'))
+   await visitor.fill('#rtcRemote',await leader.inputValue('#rtcLocal'))
+   await visitor.click('#btnRtcAccept');await visitor.waitForFunction(()=>document.querySelector('#rtcProgress').textContent.startsWith('Antwort bereit'))
+   await leader.fill('#rtcRemote',await visitor.inputValue('#rtcLocal'));await leader.click('#btnRtcAnswer')
+   for(const tab of [leader,visitor]){
+    await tab.waitForFunction(()=>document.querySelector('#rtcProgress').textContent.startsWith('Nachrichtenkanal offen'))
+    assert.equal(await tab.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true)
+   }
+   await leader.click('#rtcDisconnect')
+   for(const tab of [leader,visitor])await tab.waitForFunction(()=>document.querySelector('#rtcProgress').textContent.startsWith('Nicht verbunden'))
+  }
+  await visitor.context().close();await leader.context().close()
+ }
  const p=await page(),click=s=>p.locator(s).click(),fill=(s,v)=>p.locator(s).fill(v),val=s=>p.inputValue(s),txt=s=>p.locator(s).textContent()
  for(const width of [320,390,768,1280]){
   await p.setViewportSize({width,height:860});await p.emulateMedia({colorScheme:width%3?'dark':'light'})
@@ -136,6 +161,25 @@ async function main(engine){
    await target.waitForTimeout(500);await target.reload();await target.waitForTimeout(300)
    return target
  }
+ const rich=await page()
+ const original='| Spalte | Wert |\\n|--|--|\\n|A|2|\\n![Alternativtext](bild.png)'.replaceAll('\\\\n','\\n')
+ await rich.click('#btnToggleMd');await rich.fill('#mdEditor',original)
+ await rich.click('#btnToggleMd');assert.ok(await rich.isVisible('#mdEditor'))
+ rich.removeAllListeners('dialog');rich.on('dialog',d=>d.accept())
+ await rich.click('#btnToggleMd');await rich.fill('#wysiwygEditor','Bearbeitung')
+ await rich.waitForTimeout(500);await rich.reload();await rich.waitForSelector('#docChangeCount')
+ assert.doesNotMatch(JSON.stringify(await rich.evaluate(()=>testApi.shared())),/Alternativtext|versions/)
+ await rich.click('#docChangeCount')
+ const variant=rich.locator('#docVersions details').filter({hasText:'Alternativtext'}).first()
+ await variant.locator('summary').click();await variant.locator('button').click()
+ assert.equal(await rich.inputValue('#mdEditor'),original)
+ await rich.context().close()
+ for(const tab of [a,b])await tab.click('#btnToggleMd')
+ await Promise.all([a.fill('#mdEditor','TEXT_A'),b.fill('#mdEditor','TEXT_B')])
+ await b.waitForTimeout(600);await b.reload()
+ await b.waitForFunction(()=>testApi.activeDoc()?.versions?.length)
+ const both=await b.evaluate(()=>[testApi.activeDoc(),...testApi.activeDoc().versions].map(x=>x.markdown))
+ for(const marker of ['TEXT_A','TEXT_B'])assert.ok(both.includes(marker))
  for(const tab of [a,b])await tab.click('[data-view=slides]')
  await a.fill('#slNotes','LOKAL_A');await a.waitForTimeout(500)
  await b.fill('#slTitle','Titel B');await b.waitForTimeout(500)
