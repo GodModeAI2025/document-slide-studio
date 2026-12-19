@@ -104,6 +104,13 @@ async function main(engine){
  const md='# Über\n\n- Eins\n- Zwei\n\n[Link](https://example.invalid/) und '+String.fromCharCode(96)+'code'+String.fromCharCode(96)
  await fill('#mdEditor',md);await click('#btnToggleMd')
  assert.equal(await p.evaluate(()=>testApi.htmlToMd(document.querySelector('#wysiwygEditor'))),md)
+ const editor=await page()
+ await editor.getByRole('button',{name:'Neues Dokument'}).press('Enter')
+ assert.equal(await editor.inputValue('#docTitleInput'),'Neues Dokument')
+ await editor.click('[data-view=slides]')
+ await editor.getByRole('button',{name:'Folie 2 öffnen'}).press('Enter')
+ assert.equal(await editor.evaluate(()=>testApi.state.activeSlideIdx),1)
+ await editor.context().close()
  await click('[data-view=slides]');await fill('#slNotes','PRIVATE_TEST');await p.waitForTimeout(380)
  assert.doesNotMatch(JSON.stringify(await p.evaluate(()=>testApi.shared())),/PRIVATE_TEST|\"notes\"/)
  if(engine==='chromium'){
