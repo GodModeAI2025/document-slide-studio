@@ -551,28 +551,58 @@
         req.onerror = () => rej(req.error);
       });
     }
-    async function saveData(data) {
-      try {
-        const db = await openDb();
-        await new Promise((res, rej) => {
-          const tx = db.transaction(STORE, "readwrite");
-          tx.objectStore(STORE).put({ key: "current", data });
-          tx.oncomplete = res; tx.onerror = () => rej(tx.error);
-        });
-      } catch { try { localStorage.setItem(LS_KEY, JSON.stringify(data)); } catch {} }
+    let writeFailed=false;
+    function writeResult(ok){
+      writeFailed=!ok;
+      let el=document.getElementById("writeProblem");
+      if(ok){el?.remove();return true}
+      const status=document.getElementById("saveStatus");
+      if(status){status.className="pill";status.textContent="Nicht gespeichert"}
+      if(!el){
+        el=document.createElement("div");el.id="writeProblem";el.setAttribute("role","alert");
+        el.style.cssText="padding:10px 16px;background:#711c3b;color:white;overflow-wrap:anywhere";
+        el.textContent="Speichern fehlgeschlagen. Diesen Tab offen lassen und die Daten vor dem Schließen sichern.";
+        document.body.prepend(el)
+      }
+      return false
     }
-    async function loadData() {
-      try {
-        const db = await openDb();
-        const r = await new Promise((res, rej) => {
-          const tx = db.transaction(STORE, "readonly");
-          const q = tx.objectStore(STORE).get("current");
-          q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+    window.addEventListener("beforeunload",e=>{if(writeFailed){e.preventDefault();e.returnValue=""}});
+    async function saveData(data){
+      const backup=LS_KEY,recovery=backup+":recovery";
+      let db,old;
+      try{old=localStorage.getItem(recovery)}catch{}
+      try{
+        db=await openDb();
+        await new Promise((resolve,reject)=>{
+          const tx=db.transaction(STORE,"readwrite");
+          tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);
+          tx.objectStore(STORE).put({key:"current",data})
         });
-        if (r && r.data) return r.data;
-      } catch {}
-      try { const raw = localStorage.getItem(LS_KEY); if (raw) return JSON.parse(raw); } catch {}
-      return null;
+        try{if(old&&localStorage.getItem(recovery)===old)localStorage.removeItem(recovery)}catch{}
+        return writeResult(true)
+      }catch{
+        try{
+          localStorage.setItem(recovery,JSON.stringify(data));
+          return writeResult(true)
+        }catch{return writeResult(false)}
+      }finally{db?.close()}
+    }
+    async function loadData(){
+      const backup=LS_KEY;
+      try{
+        const pending=localStorage.getItem(backup+":recovery");
+        if(pending!==null)return JSON.parse(pending)
+      }catch{}
+      let db;
+      try{
+        db=await openDb();
+        const value=await new Promise((resolve,reject)=>{
+          const r=db.transaction(STORE,"readonly").objectStore(STORE).get("current");
+          r.onsuccess=()=>resolve(r.result?.data);r.onerror=()=>reject(r.error)
+        });
+        if(value!=null)return value
+      }catch{}finally{db?.close()}
+      try{return JSON.parse(localStorage.getItem(backup))}catch{return null}
     }
 
     function createSampleState() {
@@ -753,7 +783,7 @@
       if (pill) { pill.className = "pill"; pill.innerHTML = '<span class="dot"></span>Speichere...'; }
       clearTimeout(saveTimer);
       saveTimer = setTimeout(async () => {
-        await saveData(state);
+        if(!await saveData(state))return;
         if(!isPresenter)bc?.postMessage({type:"NOTES_SAVED",sender:NODE_ID});
         if (pill) { pill.className = "pill ok"; pill.innerHTML = '<span class="dot"></span>Lokal gespeichert'; }
       }, 220);
@@ -1173,7 +1203,7 @@
         const u=new URL(location.href);u.hash="";u.searchParams.set("presenter","1");
         const tab=window.open("about:blank","_blank");
         if(!tab)return toast("Bitte Pop-ups für die Referentenansicht erlauben.");
-        await saveData(state);tab.location.replace(u.href);
+        if(!await saveData(state)){tab.close();return}tab.location.replace(u.href);
       };
       document.addEventListener("keydown", (e) => {
         if ($("#presentOverlay").classList.contains("hidden")) return;
