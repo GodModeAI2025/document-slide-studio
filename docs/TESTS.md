@@ -2,9 +2,15 @@
 
 | ID | Prüfbereich | Vorgehen | Erwartetes Ergebnis | Status |
 |---|---|---|---|---|
-| T1 | Dokument-Editor | Formatierungen anwenden, zwischen WYSIWYG und Markdown umschalten | Inhalte bleiben erhalten; Gliederung und Lesbarkeitswerte aktualisieren sich live | Verifiziert |
-| T2 | Lesbarkeitsanalyse | Text eingeben und Kennzahlen prüfen | Wörter, Lesezeit und Flesch-Index Deutsch werden plausibel berechnet | Verifiziert |
-| T3 | Folien-Editor & Vollbild | Folien hinzufügen, Layout/Theme wechseln, Vollbild starten | Folien rendern korrekt; Pfeiltasten navigieren flüssig | Verifiziert |
-| T4 | Referentenansicht | „Referentenansicht öffnen“ klicken und im Haupttab Folien wechseln | Zweiter Tab folgt live, zeigt nächste Folie, Notizen und Timer | Verifiziert |
-| T5 | Export & Kollaboration | HTML/MD/JSON exportieren, URL-Hash-Link generieren, JSON-Merge ausführen | Downloads funktionieren; Snapshot-Link stellt Zustand wieder her | Verifiziert |
-| T6 | Syntax & Zero-CDN | Script-Block per `new Function` prüfen; HTML auf externe CDNs prüfen | 0 Syntaxfehler, 0 externe Ressourcen | Verifiziert |
+| T1 | Dokument-Editor | Formatierungen anwenden, zwischen WYSIWYG und Markdown umschalten | Inhalte bleiben erhalten; Gliederung und Lesbarkeitswerte aktualisieren sich live | Manueller Prüffall |
+| T2 | Lesbarkeitsanalyse | Text eingeben und Kennzahlen prüfen | Wörter, Lesezeit und Flesch-Index Deutsch werden plausibel berechnet | Manueller Prüffall |
+| T3 | Folien-Editor & Vollbild | Folien hinzufügen, Layout/Theme wechseln, Vollbild starten | Folien rendern korrekt; Pfeiltasten navigieren flüssig | Manueller Prüffall |
+| T4 | Referentenansicht | „Referentenansicht öffnen“ klicken und im Haupttab Folien wechseln | Zweiter Tab folgt live, zeigt nächste Folie, Notizen und Timer | Manueller Prüffall |
+| T5 | Export & Kollaboration | HTML/MD/JSON exportieren, URL-Hash-Link generieren, JSON-Merge ausführen | Downloads funktionieren; Snapshot-Link stellt Zustand wieder her | Manueller Prüffall |
+| T6 | Syntax & Zero-CDN | Script-Block per `new Function` prüfen; HTML auf externe CDNs prüfen | 0 Syntaxfehler, 0 externe Ressourcen | Manueller Prüffall |
+
+## Publikumsfenster ohne Notizen ergänzen
+
+Das Publikumsfenster erhält Folien und aktuellen Index. Referenten bleiben im eigenen Browserprofil. Ein vollständiges lokales JSON-Backup enthält private Notizen. Markdown mit komplexen Elementen vor visuellen Änderungen separat sichern.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.

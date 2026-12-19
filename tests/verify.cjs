@@ -1,0 +1,105 @@
+// Playwright. Isolierte Browserkontexte, ausschließlich synthetische Daten.
+const assert=require('node:assert/strict'),pw=require('playwright'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{pathToFileURL}=require('node:url')
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'offline-test-')),src=fs.readFileSync(path.resolve(__dirname,'../index.html'),'utf8'),file=path.join(dir,'index.html'),url=pathToFileURL(file).href
+const errors=[],requests=[]
+const hooks='get state(){return state},shared,markDirty,activeDoc,attach:setupRtc,htmlToMd,mdToHtml'
+const cut=src.lastIndexOf('})();',src.indexOf('// Native Schaltflächen')-1)
+assert.ok(cut>0)
+fs.writeFileSync(file,src.slice(0,cut)+'\nwindow.testApi={'+hooks+'};\n'+src.slice(cut))
+async function main(engine){
+ const browser=await pw[engine].launch(engine==='chromium'?{executablePath:process.env.CHROMIUM_PATH}:{})
+ async function page(profile='',context){
+  const c=context||await browser.newContext({offline:engine==='chromium'&&profile!=='rtc',timezoneId:'Europe/Berlin'})
+  await c.route(/^https?:/,r=>r.abort())
+  const p=await c.newPage();p.setDefaultTimeout(12000)
+  p.on('pageerror',e=>errors.push(String(e)))
+  p.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url())})
+  p.on('dialog',d=>d.dismiss())
+  if(['draft','chrome','both'].includes(profile))await p.addInitScript(mode=>{
+    // Testdoubles für die beiden Plattformprofile, niemals in der Anwendung
+    window.registered=[]
+    if(mode!=='chrome')Object.defineProperty(window,'toolManager',{value:{registerTool:t=>registered.push(['draft',t])}})
+    if(mode!=='draft')Object.defineProperty(document,'modelContext',{value:{registerTool:t=>registered.push(['chrome',t])}})
+  },profile)
+  await p.goto(url);await p.waitForTimeout(150)
+  assert.ok(await p.evaluate(()=>!!window.testApi),errors.join('\n'))
+  return p
+ }
+ try{
+ const p=await page(),click=s=>p.locator(s).click(),fill=(s,v)=>p.locator(s).fill(v),val=s=>p.inputValue(s),txt=s=>p.locator(s).textContent()
+ for(const width of [320,390,768,1280]){
+  await p.setViewportSize({width,height:860});await p.emulateMedia({colorScheme:width%3?'dark':'light'})
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Breite '+width)
+ }
+ await p.keyboard.press('Tab');assert.notEqual(await p.evaluate(()=>document.activeElement.tagName),'BODY')
+ for(const profile of ['both','draft','chrome']){
+  const t=await page(profile),results=await t.evaluate(async()=>{
+    let data=[]
+    for(const [kind,x] of registered){
+      const schema=(kind==='draft'?x.naturalLanguageProperties:x).inputSchema
+      data.push([kind,x.name,schema.type,await x.execute({json:'{"demo":1}'})])
+    }
+    return data
+  })
+  assert.equal(results.length,1)
+  assert.equal(new Set(results.map(r=>r[1])).size,results.length)
+  for(const [kind,name,type,result] of results){
+   assert.equal(type,'object');assert.equal(kind,profile==='chrome'?'chrome':'draft')
+   assert.ok(result&&Object.values(result).every(v=>['number','boolean'].includes(typeof v)),name)
+  }
+  await t.context().close()
+ }
+ await p.emulateMedia({colorScheme:'light'})
+ await click('#btnToggleMd')
+ const md='# Über\n\n- Eins\n- Zwei\n\n[Link](https://example.invalid/) und '+String.fromCharCode(96)+'code'+String.fromCharCode(96)
+ await fill('#mdEditor',md);await click('#btnToggleMd')
+ assert.equal(await p.evaluate(()=>testApi.htmlToMd(document.querySelector('#wysiwygEditor'))),md)
+ await click('[data-view=slides]');await fill('#slNotes','PRIVATE_TEST');await p.waitForTimeout(380)
+ assert.doesNotMatch(JSON.stringify(await p.evaluate(()=>testApi.shared())),/PRIVATE_TEST|\"notes\"/)
+ if(engine==='chromium'){
+  const presenter=await p.context().newPage();await presenter.goto(url+'?presenter=1');await presenter.waitForFunction(()=>document.querySelector('#pvNotes').textContent==='PRIVATE_TEST')
+  await fill('#slNotes','NOTES_CHANGED')
+  await presenter.waitForFunction(()=>document.querySelector('#pvNotes').textContent==='NOTES_CHANGED')
+  await click('#btnStartPresent');await click('#btnPresNext');await presenter.waitForFunction(()=>document.querySelector('#pvCounter').textContent.startsWith('2'))
+  const audience=await p.context().newPage();await audience.goto(url+'?audience=1');await audience.waitForFunction(()=>document.querySelector('#presCounter').textContent.startsWith('2'))
+  assert.doesNotMatch(await audience.locator('body').innerText(),/PRIVATE_TEST|NOTES_CHANGED/)
+  await presenter.click('#pvPrev');await audience.waitForFunction(()=>document.querySelector('#presCounter').textContent.startsWith('1'))
+ }
+ await p.reload();await p.waitForFunction(()=>testApi.activeDoc().markdown.includes('example.invalid'))
+
+ if(engine==='chromium'){
+  const host=await page('rtc'),guest=await page('rtc')
+  const connect=async()=>{
+   for(const [p,init] of [[host,true],[guest,false]])await p.evaluate(init=>{
+    const pc=window.peer=new RTCPeerConnection({iceServers:[]})
+    const attach=ch=>{window.link=ch;window.packets=[];ch.addEventListener('message',e=>packets.push(e.data));testApi.attach(ch)}
+    if(init)attach(pc.createDataChannel('offline'));else pc.ondatachannel=e=>attach(e.channel)
+    window.negotiate=async desc=>{
+     if(desc)await pc.setRemoteDescription(desc)
+     await pc.setLocalDescription(desc?await pc.createAnswer():await pc.createOffer())
+     if(pc.iceGatheringState!=='complete')await new Promise(r=>pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')r()})
+     return pc.localDescription.toJSON()
+    }
+   },init)
+   const offer=await host.evaluate(()=>negotiate()),answer=await guest.evaluate(d=>negotiate(d),offer)
+   await host.evaluate(d=>peer.setRemoteDescription(d),answer)
+   for(const p of [host,guest])await p.waitForFunction(()=>window.link?.readyState==='open')
+  }
+  await connect()
+  await host.evaluate(()=>link.send('{'))
+  await host.waitForTimeout(140)
+  await host.evaluate(()=>{testApi.state.deck.slides[0].notes="PRIVATE_TEST";testApi.activeDoc().markdown="TEST_2";testApi.activeDoc().updatedAt=Date.now();testApi.markDirty()})
+  await guest.waitForFunction(()=>testApi.activeDoc().markdown==="TEST_2")
+  assert.doesNotMatch(await guest.evaluate(()=>packets.join("")),/PRIVATE_TEST/)
+  await host.evaluate(()=>link.close());await guest.waitForFunction(()=>link.readyState==='closed')
+  for(const p of [host,guest])await p.evaluate(()=>peer.close())
+  await connect()
+  await guest.waitForFunction(()=>packets.length>0)
+  for(const p of [host,guest])await p.evaluate(()=>peer.close())
+ }
+
+ assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
+ console.log(engine,'OK')
+ }finally{await browser.close()}
+}
+;(async()=>{try{for(const engine of (process.argv.slice(2).length?process.argv.slice(2):['chromium','webkit']))await main(engine)}finally{fs.rmSync(dir,{recursive:true,force:true})}})().catch(e=>{console.error(e);process.exitCode=1})
