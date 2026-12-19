@@ -263,7 +263,13 @@
     @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){body>header,header.topbar,dialog{background:var(--surface)!important;backdrop-filter:none!important}dialog::backdrop{background:#15121f}}
     @media (prefers-contrast:more){:root{--edge:currentColor;--sub:var(--ink)}button,input,textarea,select{border:1px solid currentColor!important}}
     @media print{dialog{overflow:visible;max-height:none;max-width:none}}
-</style>
+
+    button:disabled{cursor:not-allowed}
+    dialog [role=status].dialog-notice{display:block;position:sticky;top:0;z-index:5;overflow-wrap:anywhere;padding:10px 14px;background:#302651;color:#fff}
+    summary{cursor:pointer;min-height:44px;padding-block:10px}
+    @media(pointer:coarse),(max-width:620px){button:not([data-fid]){min-height:44px}}
+.active.slide-thumb .slide-thumb-num{color:var(--ink)!important;background:var(--surface)!important}
+  </style>
 </head>
 <body>
   <div id="mainApp">
@@ -285,7 +291,7 @@
       <div class="topbar-actions">
         <span id="saveStatus" class="pill ok"><span class="dot"></span>Lokal gespeichert</span>
         <span id="peerStatus" class="pill hidden"><span class="dot"></span>P2P aktiv</span>
-        <button id="btnCollab" class="btn sm">Kollaboration</button>
+        <button id="btnCollab" class="btn sm">Zusammenarbeiten</button>
         <button id="btnExportDlg" class="btn sm">Export / Import</button>
         <button id="btnPrint" class="btn sm">A4 Druck / PDF</button>
       </div>
@@ -307,16 +313,20 @@
           <div class="editor-toolbar">
             <button id="btnToggleMd" class="btn sm">Markdown-Modus</button>
             <span style="width:1px;height:22px;background:var(--edge);margin:0 2px;"></span>
-            <button class="btn sm" data-cmd="h1">H1</button>
-            <button class="btn sm" data-cmd="h2">H2</button>
-            <button class="btn sm" data-cmd="h3">H3</button>
-            <button class="btn sm" data-cmd="bold"><strong>B</strong></button>
-            <button class="btn sm" data-cmd="italic"><em>I</em></button>
+            <button class="btn sm" data-cmd="h1" aria-label="Überschrift 1">H1</button>
+            <button class="btn sm" data-cmd="h2" aria-label="Überschrift 2">H2</button>
+            <button class="btn sm" data-cmd="h3" aria-label="Überschrift 3">H3</button>
+            <button class="btn sm" data-cmd="bold" aria-label="Fett"><strong>B</strong></button>
+            <button class="btn sm" data-cmd="italic" aria-label="Kursiv"><em>I</em></button>
             <button class="btn sm" data-cmd="ul">• Liste</button>
             <button class="btn sm" data-cmd="quote">„Zitat“</button>
             <button class="btn sm" data-cmd="hr">― Linie</button>
           </div>
-          <input id="docTitleInput" class="doc-title-bar" type="text" placeholder="Dokumenttitel...">
+          <details id="docChanges" class="no-print" hidden><summary id="docChangeCount"></summary>
+            <p>Frühere oder parallele Fassungen bleiben im privaten Projekt. Beim Übernehmen wird der aktuelle Stand ebenfalls aufbewahrt.</p>
+            <div id="docVersions"></div>
+          </details>
+          <input aria-label="Dokumenttitel" id="docTitleInput" class="doc-title-bar" type="text" placeholder="Dokumenttitel...">
           <div id="wysiwygEditor" class="wysiwyg-area" contenteditable="true" spellcheck="true" aria-label="Dokumentinhalt"></div>
           <textarea id="mdEditor" class="md-area hidden" aria-label="Markdown-Quelltext"></textarea>
         </article>
@@ -348,13 +358,13 @@
         <div class="slide-stage-wrap">
           <div class="card" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <select id="deckTheme" class="btn sm">
+              <select id="deckTheme" aria-label="Foliengestaltung" class="btn sm">
                 <option value="theme-light">Theme: Hell-Violett</option>
                 <option value="theme-dark">Theme: Redaktion-Dunkel</option>
                 <option value="theme-teal">Theme: Smaragd-Klar</option>
               </select>
-              <button id="btnSlideUp" class="btn sm">↑</button>
-              <button id="btnSlideDown" class="btn sm">↓</button>
+              <button id="btnSlideUp" aria-label="Folie nach oben" class="btn sm">↑</button>
+              <button id="btnSlideDown" aria-label="Folie nach unten" class="btn sm">↓</button>
               <button id="btnSlideDup" class="btn sm">Duplizieren</button>
               <button id="btnSlideDel" class="btn sm danger">Löschen</button>
             </div>
@@ -447,7 +457,7 @@
         <div id="pvTimer" class="timer-display">00:00</div>
         <div style="display:flex;gap:8px;margin-top:8px;">
           <button id="pvTimerToggle" class="btn sm primary">Start / Pause</button>
-          <button id="pvTimerReset" class="btn sm">Reset</button>
+          <button id="pvTimerReset" class="btn sm">Zurücksetzen</button>
         </div>
       </div>
       <div>
@@ -469,24 +479,27 @@
         <span class="pill ok"><span class="dot"></span>Kanal aktiv: document-slide-studio-sync</span>
       </div>
       <div class="collab-box">
-        <h3>2. Direktes WebRTC DataChannel P2P</h3>
-        <p>Peer-to-Peer-Dokumentabgleich ohne Signaling-Server per Copy/Paste-SDP.</p>
+        <h3>Direktverbindung über WebRTC</h3>
+        <p>Dokumente und Folien direkt abgleichen. Referentennotizen bleiben privat.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-          <input id="iceUrl" type="text" value="stun:stun.l.google.com:19302" style="flex:1;padding:6px 10px;border:1px solid var(--edge);border-radius:8px;">
-          <button id="btnRtcOffer" class="btn primary sm">1. Offer (Host)</button>
-          <button id="btnRtcAccept" class="btn sm">2. Offer annehmen</button>
-          <button id="btnRtcAnswer" class="btn sm">3. Answer anwenden</button>
+          <input id="iceUrl" aria-label="STUN-Server für die Direktverbindung" type="text" value="stun:stun.l.google.com:19302" style="flex:1;padding:6px 10px;border:1px solid var(--edge);border-radius:8px;">
+          <p style="flex:1 0 100%;margin:4px 0">Die Leitung gibt das Angebot an den Gast. Der Gast fügt es ein und gibt die Antwort zurück. Die Leitung fügt die Antwort ein. Tauscht die Daten nur vertraulich aus. Der eingetragene STUN-Server wird beim Start kontaktiert. Für lokale Versuche das Serverfeld leeren.</p>
+          <button id="btnRtcOffer" class="btn primary sm">1. Leitung · Angebot erstellen</button>
+          <button id="btnRtcAccept" class="btn sm">2. Gast · Angebot beantworten</button>
+          <button id="btnRtcAnswer" class="btn sm">3. Leitung · Antwort übernehmen</button>
         </div>
-        <textarea id="rtcLocal" class="code-area" readonly placeholder="Lokales SDP..."></textarea>
-        <textarea id="rtcRemote" class="code-area" style="margin-top:6px;" placeholder="Fremdes SDP einfügen..."></textarea>
-        <div id="rtcLog" style="font-size:12.5px;color:var(--sub);margin-top:4px;">Status: Nicht verbunden</div>
+        <textarea id="rtcLocal" class="code-area" readonly aria-label="Eigene Verbindungsdaten kopieren" placeholder="Eigene Verbindungsdaten kopieren"></textarea>
+        <textarea id="rtcRemote" class="code-area" style="margin-top:6px;" aria-label="Empfangene Verbindungsdaten einfügen" placeholder="Empfangene Verbindungsdaten einfügen"></textarea>
+        <p role="status" id="rtcProgress" style="overflow-wrap:anywhere;font-weight:600">Nicht verbunden · Erst ein offener Nachrichtenkanal verbindet beide Seiten.</p>
+        <button type="button" class="btn sm" id="rtcDisconnect" disabled>Direktverbindung beenden</button>
+        <div id="rtcLog" style="font-size:12.5px;color:var(--sub);margin-top:4px;"></div>
       </div>
       <div class="collab-box">
         <h3>3. Snapshot-Link (URL-Hash + Gzip)</h3>
         <p>Teilt Dokumente und Folien komprimiert im URL-Fragment ohne Server-Speicherung.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button id="btnShareHash" class="btn primary sm">Link erzeugen &amp; kopieren</button>
-          <input id="shareHashOut" type="text" readonly style="flex:1;padding:6px 10px;border:1px solid var(--edge);border-radius:8px;font-family:var(--mono);font-size:12px;">
+          <input id="shareHashOut" aria-label="Freigabelink" type="text" readonly style="flex:1;padding:6px 10px;border:1px solid var(--edge);border-radius:8px;font-family:var(--mono);font-size:12px;">
         </div>
       </div>
     </div>
@@ -510,9 +523,9 @@
         <h3>Projekt-Backup &amp; 4. Schicht: Offline-Merge</h3>
         <p>Exportiert alle Dokumente und Präsentationsfolien als JSON oder führt fremde Stände zerstörungsfrei zusammen.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button id="btnExpJson" class="btn primary sm">JSON-Backup</button>
-          <label class="btn sm">JSON ersetzen<input id="fileJsonReplace" type="file" accept=".json" hidden></label>
-          <label class="btn sm">JSON zusammenführen (Merge)<input id="fileJsonMerge" type="file" accept=".json" hidden></label>
+          <button id="btnExpJson" class="btn primary sm">Privates JSON-Backup mit Notizen und Verlauf</button>
+          <button type="button" class="btn sm" data-file="fileJsonReplace">JSON ersetzen</button><input id="fileJsonReplace" type="file" accept=".json" hidden>
+          <button type="button" class="btn sm" data-file="fileJsonMerge">JSON zusammenführen</button><input id="fileJsonMerge" type="file" accept=".json" hidden>
         </div>
       </div>
       <div class="collab-box">
@@ -538,6 +551,15 @@
 
     let toastTimer = null;
     function toast(msg) {
+      const dialog=document.querySelector("dialog[open]");
+      if(dialog){
+        let box=dialog.querySelector(".dialog-notice");
+        if(!box){
+          box=document.createElement("div");box.className="dialog-notice";box.setAttribute("role","status");dialog.prepend(box)
+        }
+        box.textContent=msg;clearTimeout(box._timer);box._timer=setTimeout(()=>box.remove(),4500)
+      }
+
       const el = $("#toast");
       el.textContent = msg;
       el.classList.add("show");
@@ -674,8 +696,60 @@
       const versions=[...all.values()].sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id)||a.text.localeCompare(b.text));
       slide.noteLog=versions;slide.notes=versions.at(-1)?.text||""
     }
+    const textOf=d=>JSON.stringify([d.title,d.markdown||""]);
+    function docSnapshot(d){
+      return {title:d.title,markdown:d.markdown||"",updatedAt:d.updatedAt||0}
+    }
+    function combineDocs(a,b){
+      const all=new Map();
+      for(const row of [...(Array.isArray(a.versions)?a.versions:[]),...(Array.isArray(b.versions)?b.versions:[]),a,b]){
+        if(!row||typeof row.title!=="string"||typeof row.markdown!=="string")continue;
+        const key=textOf(row);
+        if(!all.has(key)||row.updatedAt>all.get(key).updatedAt)all.set(key,docSnapshot(row))
+      }
+      const curr=docSnapshot(a),other=docSnapshot(b);
+      if(other.updatedAt>curr.updatedAt||other.updatedAt===curr.updatedAt&&textOf(other)>textOf(curr))Object.assign(a,other);
+      all.delete(textOf(a));
+      a.versions=[...all.values()].sort((x,y)=>y.updatedAt-x.updatedAt||textOf(x).localeCompare(textOf(y)))
+    }
+    function mergeDocuments(target,source){
+      for(const other of source?.documents||[]){
+        const d=target.documents.find(x=>x.id===other.id);
+        if(d)combineDocs(d,other);else target.documents.push(structuredClone(other))
+      }
+    }
+    const editingDocs=new Set();
+    function editDocument(d,changes){
+      const previous=docSnapshot(d);
+      Object.assign(d,changes,{updatedAt:Math.max(Date.now(),(d.updatedAt||0)+1)});
+      if(!editingDocs.has(d.id)){
+        combineDocs(d,previous);editingDocs.add(d.id);displayHistory()
+      }
+    }
+    function displayHistory(){
+      if(isPresenter||audience)return;
+      const d=activeDoc(),versions=Array.isArray(d?.versions)?d.versions:[];
+      $("#docChanges").hidden=!versions.length;
+      $("#docChangeCount").textContent="Lokale Dokumentfassungen ("+versions.length+")";
+      const host=$("#docVersions");host.replaceChildren();
+      for(const v of versions){
+        if(!v||typeof v.markdown!=="string")continue;
+        const entry=document.createElement("details"),summary=document.createElement("summary");
+        summary.textContent=new Date(v.updatedAt).toLocaleString("de-DE")+" · "+v.title;
+        const text=document.createElement("pre");text.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:14rem;overflow:auto";
+        text.tabIndex=0;text.textContent=v.markdown;
+        const button=document.createElement("button");button.className="btn sm";button.textContent="Fassung übernehmen";
+        button.setAttribute("aria-label","Fassung übernehmen · "+summary.textContent);
+        button.onclick=()=>{
+          editingDocs.delete(d.id);editDocument(d,{title:v.title,markdown:v.markdown});
+          markDirty();renderDocEditor();$("#docChangeCount").focus();toast("Fassung übernommen")
+        };
+        entry.append(summary,text,button);host.append(entry)
+      }
+    }
     function mergeNotes(target,source){
       if(!source?.deck?.slides)return;
+      mergeDocuments(target,source);
       const byId=new Map(source.deck.slides.map(s=>[s.id,s]));
       for(const slide of target.deck.slides)joinNotes(slide,byId.get(slide.id))
     }
@@ -705,7 +779,7 @@
     }
     $("#slNotes").onblur=()=>{if(!audience&&state.deck.slides.length)$("#slNotes").value=activeSlide().notes||""};
     async function saveData(data,replace=false){
-      pendingNotes.clear();
+      pendingNotes.clear();editingDocs.clear();
       const backup=LS_KEY,recovery=backup+":recovery";
       let db,old;
       try{old=localStorage.getItem(recovery)}catch{}
@@ -935,7 +1009,7 @@
       saveTimer = setTimeout(async () => {
         const reset=replacing;replacing=false;
         if(!await saveData(state,reset))return;
-        if(!isPresenter)displayNotes(activeSlide());
+        if(!isPresenter){displayNotes(activeSlide());displayHistory()}
         if(!isPresenter)bc?.postMessage({type:"NOTES_SAVED",reset,sender:NODE_ID});
         if (pill) { pill.className = "pill ok"; pill.innerHTML = '<span class="dot"></span>Lokal gespeichert'; }
       }, 220);
@@ -981,6 +1055,7 @@
     }
 
     function renderDocEditor() {
+      displayHistory();
       const doc = activeDoc();
       renderDocList();
       $("#docTitleInput").value = doc.title || "";
@@ -1075,6 +1150,7 @@
 
     function shared(){
       const copy=structuredClone(state);
+      for(const d of copy.documents)delete d.versions;
       for(const slide of copy.deck.slides){delete slide.notes;delete slide.noteLog}
       return copy
     }
@@ -1099,17 +1175,21 @@
           const fresh=await loadData();
           if(fresh?.deck?.slides){
             if(msg.reset)for(const sl of state.deck.slides){delete sl.noteLog;delete sl.notes}
+            const old=textOf(activeDoc());
             mergeNotes(state,fresh);
+            if(!isPresenter&&old!==textOf(activeDoc()))renderDocEditor();else displayHistory();
             if(isPresenter)renderPresenterScreen();else displayNotes(activeSlide())
           }
           return
         }
         if (msg.type === "STATE" && validProject(msg.state)) {
           const incoming=msg.state;
+          for(const d of incoming.documents)delete d.versions;
           for(const sl of incoming.deck.slides){delete sl.notes;delete sl.noteLog}
           const sync=applyRemovals(state.deck,incoming.deck,["slides"]);
           if(!sync.theirs.slides.length)return;
           incoming.deck=sync.theirs;
+          if(!isPresenter)incoming.activeDocId=state.activeDocId;
           mergeNotes(incoming,state);
           state=incoming;
           renderAll();
@@ -1135,17 +1215,6 @@
           if (msg.type === "STATE" && msg.state && msg.sender !== NODE_ID) { mergeState(msg.state); renderAll(); toast("P2P-Update übernommen."); }
         } catch {}
       };
-    }
-    function createPc() {
-      const url = $("#iceUrl").value.trim() || "stun:stun.l.google.com:19302";
-      const pc = new RTCPeerConnection({ iceServers: [{ urls: url }] });
-      pc.onicegatheringstatechange = () => {
-        if (pc.iceGatheringState === "complete" && pc.localDescription) {
-          $("#rtcLocal").value = JSON.stringify(pc.localDescription);
-          $("#rtcLog").textContent = "Status: SDP bereit zum Kopieren.";
-        }
-      };
-      return pc;
     }
     function broadcastState() {
       showPublic();
@@ -1198,9 +1267,10 @@
       let count = 0;
       if (Array.isArray(inc.documents)) {
         for (const d of inc.documents) {
+          if(!fromFile)delete d.versions;
           const loc = state.documents.find(x => x.id === d.id);
           if (!loc) { state.documents.push(d); count++; }
-          else if ((d.updatedAt || 0) > (loc.updatedAt || 0)) { Object.assign(loc, d); count++; }
+          else {const before=textOf(loc);combineDocs(loc,d);if(before!==textOf(loc))count++}
         }
       }
       if (inc.deck && Array.isArray(inc.deck.slides)) {
@@ -1258,14 +1328,13 @@
       };
 
       $("#docTitleInput").oninput = (e) => {
-        const d = activeDoc(); d.title = e.target.value; d.updatedAt = Date.now();
+        const d = activeDoc();editDocument(d,{title:e.target.value});
         markDirty(); renderDocList();
       };
 
       $("#wysiwygEditor").oninput = () => {
         const d = activeDoc();
-        d.markdown = htmlToMd($("#wysiwygEditor"));
-        d.updatedAt = Date.now();
+        editDocument(d,{markdown:htmlToMd($("#wysiwygEditor"))});
         $("#mdEditor").value = d.markdown;
         renderOutline(d.markdown);
         analyzeText(d.markdown);
@@ -1274,8 +1343,7 @@
 
       $("#mdEditor").oninput = (e) => {
         const d = activeDoc();
-        d.markdown = e.target.value;
-        d.updatedAt = Date.now();
+        editDocument(d,{markdown:e.target.value});
         $("#wysiwygEditor").innerHTML = mdToHtml(d.markdown);
         renderOutline(d.markdown);
         analyzeText(d.markdown);
@@ -1283,8 +1351,10 @@
       };
 
       $("#btnToggleMd").onclick = () => {
-        if(mdMode&&/(^~~~|^\x60{3}|^ *\||!\[|^ *\d+\.)/m.test(activeDoc().markdown)&&!confirm("Tabellen, Codeblöcke, Bilder und nummerierte Listen können beim visuellen Bearbeiten Formatierungen verlieren. Fortfahren?"))return;
+        if(mdMode&&/(^~~~|^\x60{3}|^ *\||!\[|^ *\d+\.)/m.test(activeDoc().markdown)&&!confirm("Tabellen, Codeblöcke, Bilder und nummerierte Listen können beim visuellen Bearbeiten Formatierungen verlieren. Der ursprüngliche Quelltext bleibt in den lokalen Fassungen verfügbar. Fortfahren?"))return;
+        editingDocs.delete(activeDoc().id);
         mdMode = !mdMode;
+        $("#btnToggleMd").setAttribute("aria-pressed",String(mdMode));
         $("#btnToggleMd").classList.toggle("active", mdMode);
         $("#wysiwygEditor").classList.toggle("hidden", mdMode);
         $("#mdEditor").classList.toggle("hidden", !mdMode);
@@ -1388,18 +1458,109 @@
       $("#btnPrint").onclick = () => window.print();
       $$("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
 
-      $("#btnRtcOffer").onclick = async () => {
-        try { rtcPc = createPc(); setupRtc(rtcPc.createDataChannel("doc-sync")); await rtcPc.setLocalDescription(await rtcPc.createOffer()); $("#rtcLog").textContent = "Status: Sammle ICE..."; }
-        catch (e) { $("#rtcLog").textContent = "Fehler: " + e.message; }
+    // The local room and the remote WebRTC channel have separate status indicators.
+    {
+      const field=id=>document.getElementById(id);
+      const create=field("btnRtcOffer"),respond=field("btnRtcAccept"),accept=field("btnRtcAnswer");
+      const outgoing=field("rtcLocal"),incoming=field("rtcRemote"),disconnect=field("rtcDisconnect");
+      const result=field("rtcProgress"),report=message=>result.textContent=message;
+      const again="Nicht verbunden. Neues Angebot erstellen und die neuen Daten auf beiden Seiten austauschen.";
+      let slowTimer,busy=false;
+      const slow=(peer,instruction)=>{
+        clearTimeout(slowTimer);
+        slowTimer=setTimeout(()=>{
+          if(rtcPc===peer&&rtcDc?.readyState!=="open")report(instruction+" Noch kein offener Kanal. Daten vollständig kopiert? Netzwerk prüfen und bei Bedarf neu beginnen.")
+        },12000)
       };
-      $("#btnRtcAccept").onclick = async () => {
-        try { rtcPc = createPc(); rtcPc.ondatachannel = ev => setupRtc(ev.channel); await rtcPc.setRemoteDescription(JSON.parse($("#rtcRemote").value.trim())); await rtcPc.setLocalDescription(await rtcPc.createAnswer()); $("#rtcLog").textContent = "Status: Erstelle Answer..."; }
-        catch (e) { $("#rtcLog").textContent = "Fehler: " + e.message; }
-      };
-      $("#btnRtcAnswer").onclick = async () => {
-        try { await rtcPc.setRemoteDescription(JSON.parse($("#rtcRemote").value.trim())); $("#rtcLog").textContent = "Status: Verbinde..."; }
-        catch (e) { $("#rtcLog").textContent = "Fehler: " + e.message; }
-      };
+      function closePeer(){
+        clearTimeout(slowTimer);
+        const old=rtcPc;
+        if(old)field("rtcLog").textContent="Nicht verbunden";
+        rtcPc=null;
+        if(rtcDc){rtcDc.onclose=null;rtcDc.close();rtcDc=null}
+        old?.close();
+        disconnect.disabled=true;
+        const pill=field("p2pStatus")||field("peerStatus");
+        if(pill){pill.hidden=true;pill.classList.add("hidden")}
+
+      }
+      function attachChannel(peer,channel,guest){
+        if(peer!==rtcPc||channel.label!=="doc-sync"){channel.close();return}
+        setupRtc(channel,false);
+        channel.addEventListener("open",()=>{
+          if(peer!==rtcPc)return;
+          clearTimeout(slowTimer);
+          report("Nachrichtenkanal offen · "+(guest?"Gast":"Leitung")+" · verbunden");
+          const pill=field("peerStatus")||field("p2pStatus");
+          if(pill){pill.hidden=false;pill.classList.remove("hidden")}
+        });
+        channel.addEventListener("close",()=>{
+          if(peer===rtcPc){closePeer();report(again)}
+        });
+      }
+      function readRemote(type){
+        try{
+          const remote=JSON.parse(incoming.value.trim());
+          if(remote.type===type&&typeof remote.sdp==="string")return remote
+        }catch{}
+        throw Error(type==="offer"?"Bitte das vollständige Angebot der Leitung einfügen.":"Bitte die vollständige Antwort des Gastes einfügen.")
+      }
+      async function exchange(step){
+        if(busy)return;
+        if(!window.RTCPeerConnection)return report("Nicht verbunden. Dieser Browser unterstützt WebRTC hier nicht.");
+        if(rtcDc?.readyState==="open")return report("Nachrichtenkanal offen. Vor einem neuen Versuch zuerst trennen.");
+        busy=true;
+        try{
+          if(step===3){
+            if(!rtcPc||rtcPc.signalingState!=="have-local-offer")return report("Kein ausstehendes Angebot. Als Leitung mit Schritt 1 beginnen.");
+            const peer=rtcPc;
+            await peer.setRemoteDescription(readRemote("answer"));
+            if(rtcPc!==peer||rtcDc?.readyState==="open")return;
+            const hint="Verbindungsdaten übernommen. Verbindung wird aufgebaut.";
+            report(hint);slow(peer,hint);return
+          }
+          const guest=step===2;
+          const offer=guest?readRemote("offer"):null;
+          const servers=field("iceUrl").value.trim()?[{urls:field("iceUrl").value.trim()}]:[];
+          const peer=new RTCPeerConnection({iceServers:servers});
+          closePeer();rtcPc=peer;disconnect.disabled=false;
+          outgoing.value="";
+          if(!guest)incoming.value="";
+          report(guest?"Gast · Antwort wird erstellt …":"Leitung · Angebot wird erstellt …");
+          peer.onconnectionstatechange=()=>{
+            if(peer!==rtcPc)return;
+            if(["failed","closed"].includes(peer.connectionState)){closePeer();report(again)}
+            else if(peer.connectionState==="disconnected")report("Verbindung unterbrochen. Bei Bedarf trennen und neu beginnen.");
+            else if(peer.connectionState==="connected"&&rtcDc?.readyState==="open")report("Nachrichtenkanal offen · verbunden")
+          };
+          if(guest){
+            peer.ondatachannel=e=>attachChannel(peer,e.channel,true);
+            await peer.setRemoteDescription(offer)
+          }else attachChannel(peer,peer.createDataChannel("doc-sync"),false);
+          await peer.setLocalDescription(guest?await peer.createAnswer():await peer.createOffer());
+          if(peer.iceGatheringState!=="complete")await new Promise(resolve=>{
+            const finish=()=>{clearTimeout(timer);peer.removeEventListener("icegatheringstatechange",check);resolve()};
+            const check=()=>{if(peer.iceGatheringState==="complete")finish()};
+            const timer=setTimeout(finish,3500);
+            peer.addEventListener("icegatheringstatechange",check);check()
+          });
+          if(rtcPc!==peer)return;
+          outgoing.value=JSON.stringify(peer.localDescription);
+          const hint=guest?"Antwort bereit. An die Leitung zurückgeben und auf Schritt 3 warten.":"Angebot bereit. An den Gast geben, dann die Antwort einfügen und Schritt 3 wählen.";
+          report(hint);slow(peer,hint)
+        }catch(error){
+          const message=error.message.startsWith("Bitte ")?error.message:"Verbindungsdaten oder Servereinstellungen ungültig. Bitte Eingaben prüfen und erneut versuchen.";
+          report("Nicht verbunden. "+message)
+        }finally{busy=false}
+      }
+      create.onclick=()=>{ return exchange(1)};
+      respond.onclick=()=>exchange(2);
+      accept.onclick=()=>exchange(3);
+      disconnect.onclick=()=>{
+        closePeer();outgoing.value=incoming.value="";
+        report(again);(create.disabled?respond:create).focus()
+      }
+    }
       $("#btnShareHash").onclick = async () => {
         const url = location.href.split("#")[0]+await encodeHash(shared());
         $("#shareHashOut").value = url;
@@ -1475,8 +1636,8 @@
         const registered=typeof window.toolManager?.registerTool==='function'
           ? window.toolManager.registerTool({name,naturalLanguageProperties:{...props,title:description},execute})
           : document.modelContext?.registerTool?.({name,...props,execute});
-        Promise.resolve(registered).catch(()=>console.warn('Werkzeug nicht verfügbar',name))
-      } catch {console.warn('Werkzeug nicht verfügbar',name)}
+        Promise.resolve(registered).catch(()=>toast("Browser-Werkzeug nicht verfügbar · "+name))
+      } catch {toast("Browser-Werkzeug nicht verfügbar · "+name)}
     };
     register('get_document_stats','Dokumente und Folien zählen',async(input={})=>{return {documents:state.documents.length,slides:state.deck.slides.length}});
   })();
@@ -1493,6 +1654,18 @@
         else if(!el.hasAttribute('tabindex')){el.tabIndex=0;el.dataset.keyClick='';}
       }
     };
+    for(const b of document.querySelectorAll("button[data-file]")){
+      const field=document.getElementById(b.dataset.file);
+      b.onclick=()=>{field.value="";field.click()};
+      field.addEventListener("cancel",()=>b.focus())
+    }
+    const hint=e=>{
+      const b=e.target.closest?.("button[aria-label]:not([title])");
+      if(b&&b.innerText.trim().length<4)b.title=b.getAttribute("aria-label")
+    };
+    document.addEventListener("focusin",hint);
+    document.addEventListener("pointerover",hint);
+    document.addEventListener("close",e=>e.target.querySelector?.(".dialog-notice")?.remove(),true);
     prepare(document);
     new MutationObserver(rs=>{if(rs.some(r=>[...r.addedNodes].some(n=>n.nodeType===1)))prepare(document)}).observe(document.body,{subtree:true,childList:true});
     document.addEventListener('keydown',e=>{
