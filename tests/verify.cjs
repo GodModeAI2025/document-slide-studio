@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),pw=require('playwright'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{pathToFileURL}=require('node:url')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'offline-test-')),src=fs.readFileSync(path.resolve(__dirname,'../index.html'),'utf8'),file=path.join(dir,'index.html'),url=pathToFileURL(file).href
 const errors=[],requests=[]
-const hooks='saveData,get state(){return state},shared,markDirty,activeDoc,attach:setupRtc,htmlToMd,mdToHtml'
+const hooks='loadData,saveData,get state(){return state},shared,markDirty,activeDoc,attach:setupRtc,htmlToMd,mdToHtml'
 const cut=src.lastIndexOf('})();',src.indexOf('// Native Schaltflächen')-1)
 assert.ok(cut>0)
 fs.writeFileSync(file,src.slice(0,cut)+'\nwindow.testApi={'+hooks+'};\n'+src.slice(cut))
@@ -120,6 +120,10 @@ async function main(engine){
   await click('#btnStartPresent');await click('#btnPresNext');await presenter.waitForFunction(()=>document.querySelector('#pvCounter').textContent.startsWith('2'))
   const audience=await p.context().newPage();await audience.goto(url+'?audience=1');await audience.waitForFunction(()=>document.querySelector('#presCounter').textContent.startsWith('2'))
   assert.doesNotMatch(await audience.locator('body').innerText(),/PRIVATE_TEST|NOTES_CHANGED/)
+  for(const [id,label] of [['Toggle','Timer pausieren'],['Toggle','Timer fortsetzen'],['Toggle','Timer pausieren'],['Reset','Timer starten']]){
+    await presenter.click('#pvTimer'+id)
+    assert.equal(await presenter.innerText('#pvTimerToggle'),label)
+  }
   await presenter.click('#pvPrev');await audience.waitForFunction(()=>document.querySelector('#presCounter').textContent.startsWith('1'))
  }
  await p.reload();await p.waitForFunction(()=>testApi.activeDoc().markdown.includes('example.invalid'))
@@ -168,6 +172,18 @@ async function main(engine){
    await target.waitForTimeout(500);await target.reload();await target.waitForTimeout(300)
    return target
  }
+ const sections=await page()
+ for(const width of [320,390,1366]){
+   await sections.setViewportSize({width,height:800})
+   const long='# Doppelt\n'+('Abschnitt mit Text\n'.repeat(80))+'## Doppelt\nEnde'
+   await sections.click('#btnToggleMd');await sections.fill('#mdEditor',long)
+   const second=sections.locator('#outlineList button').nth(1)
+   await second.press('Enter')
+   assert.ok(await sections.evaluate(()=>{const e=document.querySelector('#mdEditor');return e===document.activeElement&&e.selectionStart===e.value.indexOf('##')&&e.scrollTop>0}))
+   await sections.click('#btnToggleMd');await second.click()
+   assert.ok(await sections.evaluate(()=>document.activeElement.id==='wysiwygEditor'&&getSelection().anchorNode===document.querySelector('#wysiwygEditor h2')))
+ }
+ await sections.context().close()
  const rich=await page()
  const original='| Spalte | Wert |\\n|--|--|\\n|A|2|\\n![Alternativtext](bild.png)'.replaceAll('\\\\n','\\n')
  await rich.click('#btnToggleMd');await rich.fill('#mdEditor',original)
@@ -183,7 +199,12 @@ async function main(engine){
  await rich.context().close()
  for(const tab of [a,b])await tab.click('#btnToggleMd')
  await Promise.all([a.fill('#mdEditor','TEXT_A'),b.fill('#mdEditor','TEXT_B')])
- await b.waitForTimeout(600);await b.reload()
+ for(const tab of [a,b])await tab.waitForFunction(()=>document.querySelector('#saveStatus').innerText.includes('Lokal gespeichert'))
+ await b.waitForFunction(async()=>{
+   const saved=await testApi.loadData(),doc=saved?.documents?.find(d=>d.id===testApi.activeDoc().id)
+   return doc&&['TEXT_A','TEXT_B'].every(marker=>[doc,...doc.versions||[]].some(row=>row.markdown===marker))
+ })
+ await b.reload()
  await b.waitForFunction(()=>testApi.activeDoc()?.versions?.length)
  const both=await b.evaluate(()=>[testApi.activeDoc(),...testApi.activeDoc().versions].map(x=>x.markdown))
  for(const marker of ['TEXT_A','TEXT_B'])assert.ok(both.includes(marker))
