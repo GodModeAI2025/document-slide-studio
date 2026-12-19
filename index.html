@@ -1,0 +1,1212 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#f8f8fb">
+  <title>Dokumenten- &amp; Präsentations-Studio — Local-First Schreib- &amp; Folien-Suite</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23613bd6'/%3E%3Cpath d='M18 16h20l10 10v22a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V20a4 4 0 0 1 4-4z' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linejoin='round'/%3E%3Cpath d='M22 32h20M22 40h14' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #f8f8fb;
+      --surface: #ffffff;
+      --ink: #221e32;
+      --sub: #666376;
+      --brand: #613bd6;
+      --accent: #6b45e7;
+      --deep: #4a29b7;
+      --pale: #f1edff;
+      --edge: #e5e3eb;
+      --teal: #12624e;
+      --teal-pale: #e8f5f0;
+      --error: #ab2450;
+      --error-pale: #fdecf2;
+      --shadow: 0 6px 20px #29204406, 0 1px 3px #20134505;
+      --radius: 14px;
+      --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color-scheme: light;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.55; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .hidden { display: none !important; }
+
+    header.topbar {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(255,255,255,0.95); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--edge); padding: 10px 18px;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between;
+    }
+    .brand-group { display: flex; align-items: center; gap: 10px; }
+    .brand-icon { width: 34px; height: 34px; border-radius: 10px; background: var(--brand); color: #fff; display: grid; place-items: center; }
+    .brand-title { font-weight: 700; font-size: 16px; }
+    nav.view-tabs { display: inline-flex; background: var(--bg); padding: 4px; border-radius: 11px; border: 1px solid var(--edge); gap: 4px; }
+    nav.view-tabs button { border: 0; background: transparent; padding: 6px 14px; border-radius: 8px; font-weight: 600; font-size: 14px; color: var(--sub); }
+    nav.view-tabs button[aria-selected="true"] { background: var(--surface); color: var(--brand); box-shadow: 0 1px 3px #20134514; }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--pale); color: var(--brand); }
+    .pill.ok { background: var(--teal-pale); color: var(--teal); }
+    .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 9px;
+      border: 1px solid var(--edge); background: var(--surface); color: var(--ink); font-size: 13.5px; font-weight: 600;
+    }
+    .btn:hover { background: var(--pale); border-color: #d6ccf7; }
+    .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .btn.primary:hover { background: var(--deep); }
+    .btn.danger { color: var(--error); }
+    .btn.danger:hover { background: var(--error-pale); }
+    .btn.sm { padding: 5px 9px; font-size: 12.5px; }
+    .btn.active { background: var(--pale); color: var(--brand); border-color: var(--brand); }
+
+    main.wrap { max-width: 1380px; margin: 16px auto 32px; padding: 0 16px; }
+    .card { background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; }
+
+    .doc-grid { display: grid; grid-template-columns: 260px 1fr 260px; gap: 16px; align-items: start; }
+    .sidebar-card { position: sticky; top: 72px; }
+    .sidebar-card h3 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--sub); }
+    .doc-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .doc-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 8px 10px; border-radius: 9px; border: 1px solid transparent; background: var(--bg);
+      font-size: 13.5px; font-weight: 600; text-align: left; width: 100%;
+    }
+    .doc-item.active { background: var(--pale); border-color: var(--brand); color: var(--brand); }
+    .outline-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+    .outline-list button {
+      border: 0; background: transparent; text-align: left; width: 100%; padding: 4px 8px; border-radius: 6px;
+      font-size: 13px; color: var(--sub);
+    }
+    .outline-list button:hover { background: var(--pale); color: var(--brand); }
+    .outline-list button.lvl-2 { padding-left: 18px; }
+    .outline-list button.lvl-3 { padding-left: 28px; font-size: 12.5px; }
+
+    .editor-toolbar {
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-bottom: 12px;
+      margin-bottom: 14px; border-bottom: 1px solid var(--edge);
+    }
+    .doc-title-bar {
+      width: 100%; border: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em;
+      padding: 4px 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--edge); outline: none;
+    }
+    .wysiwyg-area { min-height: 58vh; outline: none; font-size: 15.5px; line-height: 1.7; padding: 6px 2px; }
+    .wysiwyg-area h1 { font-size: 26px; margin: 18px 0 8px; color: var(--ink); }
+    .wysiwyg-area h2 { font-size: 20px; margin: 16px 0 6px; color: var(--brand); }
+    .wysiwyg-area h3 { font-size: 16.5px; margin: 12px 0 4px; }
+    .wysiwyg-area blockquote { margin: 12px 0; padding: 10px 16px; border-left: 4px solid var(--brand); background: var(--pale); border-radius: 0 8px 8px 0; }
+    .wysiwyg-area hr { border: 0; border-top: 1px solid var(--edge); margin: 18px 0; }
+    .md-area {
+      width: 100%; min-height: 58vh; border: 1px solid var(--edge); border-radius: 10px; padding: 14px;
+      font-family: var(--mono); font-size: 13.5px; line-height: 1.65; background: var(--bg); resize: vertical;
+    }
+
+    .stat-row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--edge); font-size: 13.5px; }
+    .stat-row:last-child { border-bottom: 0; }
+    .stat-row strong { font-variant-numeric: tabular-nums; }
+    .flesch-badge { margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--pale); color: var(--brand); text-align: center; }
+    .flesch-score { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .flesch-label { font-size: 12.5px; font-weight: 700; margin-top: 4px; }
+
+    .slide-grid { display: grid; grid-template-columns: 240px 1fr; gap: 16px; align-items: start; }
+    .slide-thumbs { display: flex; flex-direction: column; gap: 8px; max-height: 70vh; overflow: auto; }
+    .slide-thumb { border: 2px solid var(--edge); border-radius: 10px; padding: 10px; background: var(--bg); text-align: left; cursor: pointer; }
+    .slide-thumb.active { border-color: var(--brand); background: var(--pale); }
+    .slide-thumb-num { font-size: 11px; font-weight: 800; color: var(--sub); text-transform: uppercase; }
+    .slide-thumb-title { font-size: 13px; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .slide-stage-wrap { display: flex; flex-direction: column; gap: 14px; }
+    .slide-canvas {
+      aspect-ratio: 16 / 9; width: 100%; border-radius: 14px; padding: 40px 48px;
+      border: 1px solid var(--edge); box-shadow: var(--shadow);
+      display: flex; flex-direction: column; justify-content: center; overflow: hidden; position: relative;
+    }
+    .slide-canvas.theme-light { background: linear-gradient(135deg, #ffffff 0%, #f5f2ff 100%); color: #221e32; }
+    .slide-canvas.theme-dark { background: linear-gradient(135deg, #1e1933 0%, #31265a 100%); color: #ffffff; }
+    .slide-canvas.theme-teal { background: linear-gradient(135deg, #f4fbf8 0%, #e4f4ee 100%); color: #133129; }
+    .slide-canvas .sl-kicker { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.72; margin-bottom: 8px; }
+    .slide-canvas .sl-title { font-size: clamp(24px, 3vw, 38px); font-weight: 800; line-height: 1.15; margin: 0 0 12px; }
+    .slide-canvas .sl-sub { font-size: clamp(15px, 1.6vw, 20px); opacity: 0.8; margin: 0 0 18px; }
+    .slide-canvas .sl-body { font-size: clamp(15px, 1.5vw, 19px); line-height: 1.55; white-space: pre-wrap; }
+    .slide-canvas .sl-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 10px; }
+    .slide-canvas .sl-quote { font-size: clamp(22px, 2.4vw, 32px); font-style: italic; font-weight: 600; border-left: 5px solid var(--brand); padding-left: 22px; }
+    .slide-canvas .sl-footer { position: absolute; bottom: 16px; right: 24px; font-size: 12px; opacity: 0.6; font-weight: 700; }
+
+    .slide-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 12px; font-weight: 700; color: var(--sub); text-transform: uppercase; }
+    .field input, .field select, .field textarea { padding: 8px 10px; border: 1px solid var(--edge); border-radius: 9px; background: var(--surface); }
+    .field textarea { min-height: 82px; resize: vertical; }
+
+    .present-overlay {
+      position: fixed; inset: 0; z-index: 100; background: #120f1f; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 24px;
+    }
+    .present-overlay .slide-canvas { max-width: 1280px; width: 100%; max-height: 85vh; }
+    .present-controls { margin-top: 16px; display: flex; gap: 10px; align-items: center; color: #fff; }
+
+    .presenter-shell {
+      min-height: 100vh; background: #1a162b; color: #f4f3fa; padding: 20px;
+      display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px;
+    }
+    .presenter-panel { background: #26213d; border: 1px solid #3c345e; border-radius: 14px; padding: 18px; }
+    .timer-display { font-family: var(--mono); font-size: 38px; font-weight: 800; color: #b9a4ff; }
+
+    dialog {
+      border: 1px solid var(--edge); border-radius: 16px; padding: 0; max-width: 660px; width: calc(100% - 24px);
+      box-shadow: 0 24px 60px #221e322e; color: var(--ink); background: var(--surface);
+    }
+    dialog::backdrop { background: rgba(34, 30, 50, 0.42); backdrop-filter: blur(3px); }
+    .dlg-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--edge); }
+    .dlg-head h2 { margin: 0; font-size: 17px; }
+    .dlg-body { padding: 18px 20px; max-height: 72vh; overflow: auto; }
+    .dlg-foot { padding: 12px 20px; border-top: 1px solid var(--edge); display: flex; justify-content: flex-end; gap: 8px; background: var(--bg); }
+    .collab-box { border: 1px solid var(--edge); border-radius: 12px; padding: 14px; margin-bottom: 14px; background: var(--bg); }
+    .collab-box h3 { margin: 0 0 6px; font-size: 14.5px; color: var(--brand); }
+    .collab-box p { margin: 0 0 10px; font-size: 13px; color: var(--sub); }
+    textarea.code-area { width: 100%; min-height: 74px; font-family: var(--mono); font-size: 12px; padding: 8px; border: 1px solid var(--edge); border-radius: 8px; background: var(--surface); }
+
+    footer.legal {
+      max-width: 1380px; margin: 0 auto 28px; padding: 0 16px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--sub);
+    }
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; z-index: 120;
+      background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px;
+      font-size: 13.5px; font-weight: 600; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .2s, transform .2s;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 1060px) {
+      .doc-grid { grid-template-columns: 1fr; }
+      .sidebar-card { position: static; }
+      .slide-grid { grid-template-columns: 1fr; }
+    }
+    @media print {
+      @page { size: A4; margin: 18mm; }
+      header.topbar, .sidebar-card, .editor-toolbar, footer.legal, .toast, .slide-thumbs, .slide-form { display: none !important; }
+      body { background: #fff; }
+      main.wrap { max-width: 100%; margin: 0; padding: 0; }
+      .doc-grid, .slide-grid { display: block; }
+      .card { border: 0; box-shadow: none; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div id="mainApp">
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+          </svg>
+        </div>
+        <span class="brand-title">Dokumenten- &amp; Präsentations-Studio</span>
+      </div>
+
+      <nav class="view-tabs" role="tablist" aria-label="Modus">
+        <button role="tab" aria-selected="true" data-view="doc">Dokument-Editor</button>
+        <button role="tab" aria-selected="false" data-view="slides">Präsentations-Modus</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <span id="saveStatus" class="pill ok"><span class="dot"></span>Lokal gespeichert</span>
+        <span id="peerStatus" class="pill hidden"><span class="dot"></span>P2P aktiv</span>
+        <button id="btnCollab" class="btn sm">Kollaboration</button>
+        <button id="btnExportDlg" class="btn sm">Export / Import</button>
+        <button id="btnPrint" class="btn sm">A4 Druck / PDF</button>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section id="view-doc" class="doc-grid" aria-label="Dokument-Editor">
+        <aside class="card sidebar-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h3 style="margin:0;">Dokumente</h3>
+            <button id="btnNewDoc" class="btn sm primary">+ Neu</button>
+          </div>
+          <div id="docList" class="doc-list"></div>
+          <h3>Gliederung</h3>
+          <ul id="outlineList" class="outline-list"></ul>
+        </aside>
+
+        <article class="card">
+          <div class="editor-toolbar">
+            <button id="btnToggleMd" class="btn sm">Markdown-Modus</button>
+            <span style="width:1px;height:22px;background:var(--edge);margin:0 2px;"></span>
+            <button class="btn sm" data-cmd="h1">H1</button>
+            <button class="btn sm" data-cmd="h2">H2</button>
+            <button class="btn sm" data-cmd="h3">H3</button>
+            <button class="btn sm" data-cmd="bold"><strong>B</strong></button>
+            <button class="btn sm" data-cmd="italic"><em>I</em></button>
+            <button class="btn sm" data-cmd="ul">• Liste</button>
+            <button class="btn sm" data-cmd="quote">„Zitat“</button>
+            <button class="btn sm" data-cmd="hr">― Linie</button>
+          </div>
+          <input id="docTitleInput" class="doc-title-bar" type="text" placeholder="Dokumenttitel...">
+          <div id="wysiwygEditor" class="wysiwyg-area" contenteditable="true" spellcheck="true" aria-label="Dokumentinhalt"></div>
+          <textarea id="mdEditor" class="md-area hidden" aria-label="Markdown-Quelltext"></textarea>
+        </article>
+
+        <aside class="card sidebar-card">
+          <h3>Text- &amp; Lesbarkeitsanalyse</h3>
+          <div class="stat-row"><span>Wörter</span><strong id="stWords">0</strong></div>
+          <div class="stat-row"><span>Zeichen</span><strong id="stChars">0</strong></div>
+          <div class="stat-row"><span>Absätze</span><strong id="stParas">0</strong></div>
+          <div class="stat-row"><span>Ø Satzlänge</span><strong id="stAvgSent">0 Wörter</strong></div>
+          <div class="stat-row"><span>Lesezeit</span><strong id="stReadTime">1 Min.</strong></div>
+          <div class="flesch-badge">
+            <div style="font-size:11.5px;text-transform:uppercase;letter-spacing:0.04em;">Flesch-Index (Deutsch)</div>
+            <div id="stFlesch" class="flesch-score">65</div>
+            <div id="stFleschLabel" class="flesch-label">Gut lesbar</div>
+          </div>
+        </aside>
+      </section>
+
+      <section id="view-slides" class="slide-grid hidden" aria-label="Präsentations-Modus">
+        <aside class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <strong style="font-size:14px;">Folien</strong>
+            <button id="btnAddSlide" class="btn sm primary">+ Folie</button>
+          </div>
+          <div id="slideThumbs" class="slide-thumbs"></div>
+        </aside>
+
+        <div class="slide-stage-wrap">
+          <div class="card" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <select id="deckTheme" class="btn sm">
+                <option value="theme-light">Theme: Hell-Violett</option>
+                <option value="theme-dark">Theme: Redaktion-Dunkel</option>
+                <option value="theme-teal">Theme: Smaragd-Klar</option>
+              </select>
+              <button id="btnSlideUp" class="btn sm">↑</button>
+              <button id="btnSlideDown" class="btn sm">↓</button>
+              <button id="btnSlideDup" class="btn sm">Duplizieren</button>
+              <button id="btnSlideDel" class="btn sm danger">Löschen</button>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="btnOpenPresenter" class="btn sm">Referentenansicht (2. Tab)</button>
+              <button id="btnStartPresent" class="btn sm primary">▶ Vollbild starten</button>
+            </div>
+          </div>
+
+          <div id="slidePreview" class="slide-canvas theme-light"></div>
+
+          <div class="card slide-form">
+            <div class="field">
+              <label for="slLayout">Folien-Layout</label>
+              <select id="slLayout">
+                <option value="title">Titelfolie</option>
+                <option value="content">Inhaltsfolie</option>
+                <option value="two-col">Zwei Spalten</option>
+                <option value="quote">Zitat / Kernaussage</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="slKicker">Dachzeile / Kicker</label>
+              <input id="slKicker" type="text" placeholder="z. B. Strategie 2026">
+            </div>
+            <div class="field full">
+              <label for="slTitle">Folientitel</label>
+              <input id="slTitle" type="text">
+            </div>
+            <div class="field full">
+              <label for="slSub">Untertitel</label>
+              <input id="slSub" type="text">
+            </div>
+            <div class="field">
+              <label for="slBody">Hauptinhalt (Spalte 1)</label>
+              <textarea id="slBody"></textarea>
+            </div>
+            <div class="field">
+              <label for="slCol2">Spalte 2 (bei 2-Spalten-Layout)</label>
+              <textarea id="slCol2"></textarea>
+            </div>
+            <div class="field full">
+              <label for="slNotes">Sprechernotizen (sichtbar in der Referentenansicht)</label>
+              <textarea id="slNotes" style="min-height:64px;"></textarea>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="legal">
+      <span>100 % Local-First im Browser (IndexedDB) · Synchronisierte Referentenansicht per BroadcastChannel</span>
+      <span>MIT-Lizenz · Dokumenten- &amp; Präsentations-Studio v1.0</span>
+    </footer>
+  </div>
+
+  <div id="presentOverlay" class="present-overlay hidden" role="dialog" aria-label="Vollbild-Präsentation">
+    <div id="presentCanvas" class="slide-canvas theme-light"></div>
+    <div class="present-controls">
+      <button id="btnPresPrev" class="btn sm">← Zurück</button>
+      <span id="presCounter" style="font-weight:700;font-variant-numeric:tabular-nums;">1 / 5</span>
+      <button id="btnPresNext" class="btn sm">Weiter →</button>
+      <button id="btnPresExit" class="btn sm">Beenden (Esc)</button>
+    </div>
+  </div>
+
+  <div id="presenterView" class="presenter-shell hidden">
+    <div class="presenter-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <strong>Aktuelle Folie (<span id="pvCounter">1 / 1</span>)</strong>
+        <div style="display:flex;gap:8px;">
+          <button id="pvPrev" class="btn sm">← Zurück</button>
+          <button id="pvNext" class="btn sm primary">Weiter →</button>
+        </div>
+      </div>
+      <div id="pvCurrent" class="slide-canvas theme-light"></div>
+      <div style="margin-top:16px;">
+        <div style="font-size:12px;text-transform:uppercase;color:#b9a4ff;font-weight:700;margin-bottom:6px;">Sprechernotizen</div>
+        <div id="pvNotes" style="font-size:16px;line-height:1.6;white-space:pre-wrap;background:#1a162b;padding:14px;border-radius:10px;min-height:110px;"></div>
+      </div>
+    </div>
+    <div class="presenter-panel" style="display:flex;flex-direction:column;gap:16px;">
+      <div>
+        <div style="font-size:12px;text-transform:uppercase;color:#b9a4ff;font-weight:700;">Vortrags-Timer</div>
+        <div id="pvTimer" class="timer-display">00:00</div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button id="pvTimerToggle" class="btn sm primary">Start / Pause</button>
+          <button id="pvTimerReset" class="btn sm">Reset</button>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:12px;text-transform:uppercase;color:#b9a4ff;font-weight:700;margin-bottom:8px;">Nächste Folie</div>
+        <div id="pvNextSlide" class="slide-canvas theme-light" style="padding:20px;font-size:0.75em;"></div>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="collabDialog">
+    <div class="dlg-head">
+      <h2>Serverlose Kollaboration (4-Schichten-Modell)</h2>
+      <button class="btn sm" data-close>Schließen</button>
+    </div>
+    <div class="dlg-body">
+      <div class="collab-box">
+        <h3>1. Multi-Tab &amp; Referenten-Sync (BroadcastChannel)</h3>
+        <p>Synchronisiert Dokumente, Folien und die aktive Foliennummer sofort zwischen Haupttab und Referentenansicht.</p>
+        <span class="pill ok"><span class="dot"></span>Kanal aktiv: document-slide-studio-sync</span>
+      </div>
+      <div class="collab-box">
+        <h3>2. Direktes WebRTC DataChannel P2P</h3>
+        <p>Peer-to-Peer-Dokumentabgleich ohne Signaling-Server per Copy/Paste-SDP.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <input id="iceUrl" type="text" value="stun:stun.l.google.com:19302" style="flex:1;padding:6px 10px;border:1px solid var(--edge);border-radius:8px;">
+          <button id="btnRtcOffer" class="btn primary sm">1. Offer (Host)</button>
+          <button id="btnRtcAccept" class="btn sm">2. Offer annehmen</button>
+          <button id="btnRtcAnswer" class="btn sm">3. Answer anwenden</button>
+        </div>
+        <textarea id="rtcLocal" class="code-area" readonly placeholder="Lokales SDP..."></textarea>
+        <textarea id="rtcRemote" class="code-area" style="margin-top:6px;" placeholder="Fremdes SDP einfügen..."></textarea>
+        <div id="rtcLog" style="font-size:12.5px;color:var(--sub);margin-top:4px;">Status: Nicht verbunden</div>
+      </div>
+      <div class="collab-box">
+        <h3>3. Snapshot-Link (URL-Hash + Gzip)</h3>
+        <p>Teilt Dokumente und Folien komprimiert im URL-Fragment ohne Server-Speicherung.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btnShareHash" class="btn primary sm">Link erzeugen &amp; kopieren</button>
+          <input id="shareHashOut" type="text" readonly style="flex:1;padding:6px 10px;border:1px solid var(--edge);border-radius:8px;font-family:var(--mono);font-size:12px;">
+        </div>
+      </div>
+    </div>
+    <div class="dlg-foot"><button class="btn" data-close>Fertig</button></div>
+  </dialog>
+
+  <dialog id="exportDialog">
+    <div class="dlg-head">
+      <h2>Export, Backup &amp; JSON-Merge</h2>
+      <button class="btn sm" data-close>Schließen</button>
+    </div>
+    <div class="dlg-body">
+      <div class="collab-box">
+        <h3>Aktives Dokument exportieren</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btnExpMd" class="btn primary sm">Als Markdown (.md)</button>
+          <button id="btnExpHtml" class="btn sm">Als Standalone-HTML (.html)</button>
+        </div>
+      </div>
+      <div class="collab-box">
+        <h3>Projekt-Backup &amp; 4. Schicht: Offline-Merge</h3>
+        <p>Exportiert alle Dokumente und Präsentationsfolien als JSON oder führt fremde Stände zerstörungsfrei zusammen.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btnExpJson" class="btn primary sm">JSON-Backup</button>
+          <label class="btn sm">JSON ersetzen<input id="fileJsonReplace" type="file" accept=".json" hidden></label>
+          <label class="btn sm">JSON zusammenführen (Merge)<input id="fileJsonMerge" type="file" accept=".json" hidden></label>
+        </div>
+      </div>
+      <div class="collab-box">
+        <h3>Beispieldaten</h3>
+        <button id="btnResetSample" class="btn danger sm">Beispieldaten wiederherstellen</button>
+      </div>
+    </div>
+    <div class="dlg-foot"><button class="btn" data-close>Schließen</button></div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+  (() => {
+    "use strict";
+
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+    const uid = () => (crypto.randomUUID ? crypto.randomUUID() : "id-" + Math.random().toString(36).slice(2) + Date.now().toString(36));
+    const NODE_ID = uid();
+    const isPresenter = new URLSearchParams(location.search).get("presenter") === "1";
+
+    let toastTimer = null;
+    function toast(msg) {
+      const el = $("#toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+    function esc(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+
+    const DB_NAME = "document-slide-studio-db", STORE = "workspace", LS_KEY = "document-slide-studio-v1";
+    function openDb() {
+      return new Promise((res, rej) => {
+        if (!("indexedDB" in window)) return rej(new Error("no-idb"));
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: "key" }); };
+        req.onsuccess = () => res(req.result);
+        req.onerror = () => rej(req.error);
+      });
+    }
+    async function saveData(data) {
+      try {
+        const db = await openDb();
+        await new Promise((res, rej) => {
+          const tx = db.transaction(STORE, "readwrite");
+          tx.objectStore(STORE).put({ key: "current", data });
+          tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+        });
+      } catch { try { localStorage.setItem(LS_KEY, JSON.stringify(data)); } catch {} }
+    }
+    async function loadData() {
+      try {
+        const db = await openDb();
+        const r = await new Promise((res, rej) => {
+          const tx = db.transaction(STORE, "readonly");
+          const q = tx.objectStore(STORE).get("current");
+          q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+        });
+        if (r && r.data) return r.data;
+      } catch {}
+      try { const raw = localStorage.getItem(LS_KEY); if (raw) return JSON.parse(raw); } catch {}
+      return null;
+    }
+
+    function createSampleState() {
+      const now = Date.now();
+      return {
+        schemaVersion: 1,
+        updatedAt: now,
+        activeDocId: "doc-1",
+        activeSlideIdx: 0,
+        documents: [
+          {
+            id: "doc-1",
+            title: "KI-Einführung im Mittelstand – Leitfaden 2026",
+            updatedAt: now,
+            markdown: [
+              "# KI-Einführung im Mittelstand",
+              "",
+              "Künstliche Intelligenz entfaltet ihren größten Nutzen dort, wo Teams klare Prozesse, saubere Daten und transparente Regeln kombinieren.",
+              "",
+              "## 1. Strategische Leitplanken",
+              "Vor dem Einsatz neuer Werkzeuge definieren Fachbereich, IT und Datenschutz gemeinsame Ziele. Kurze Pilotphasen von vier Wochen senken Risiken und liefern belastbare Kennzahlen.",
+              "",
+              "- Klare Verantwortlichkeiten im Fachbereich benennen",
+              "- Datenschutz und EU-KI-Verordnung von Beginn an mitdenken",
+              "- Messbare Zeitersparnis statt reiner Technologie-Demos",
+              "",
+              "> Gute KI-Projekte starten nicht beim Modell, sondern beim konkreten Engpass im Arbeitsalltag.",
+              "",
+              "## 2. Schulung & Befähigung",
+              "Praxisnahe Workshops zeigen Mitarbeitenden, wie Ergebnisse kritisch geprüft und sicher in den eigenen Ablauf integriert werden.",
+              "",
+              "### Nächste Schritte im Quartal",
+              "Bis Ende des Monats erstellen alle Teams eine priorisierte Liste mit drei konkreten Anwendungsfällen."
+            ].join("\n")
+          },
+          {
+            id: "doc-2",
+            title: "Meeting-Protokoll Lenkungskreis",
+            updatedAt: now - 3600000,
+            markdown: "# Lenkungskreis Digitalisierung\n\n## Beschlüsse\n- Budget für Q2 freigegeben\n- Pilotgruppe startet am 15. des Monats\n\n## Offene Punkte\n- Rückmeldung Einkauf bis Freitag einholen"
+          }
+        ],
+        deck: {
+          title: "KI-Roadmap 2026",
+          theme: "theme-light",
+          updatedAt: now,
+          slides: [
+            { id: "sl-1", layout: "title", kicker: "Management-Briefing 2026", title: "Local-First Business Suite", subtitle: "Sichere Werkzeuge direkt im Browser – ohne Cloud-Lock-in", body: "", col2: "", notes: "Begrüßung, Ziel der Präsentation in 60 Sekunden zusammenfassen." },
+            { id: "sl-2", layout: "content", kicker: "Ausgangslage", title: "Warum Browser-native Anwendungen?", subtitle: "Drei entscheidende Vorteile für Fachabteilungen", body: "• Keine Installation, keine IT-Freigabeschleifen\n• Daten verbleiben lokal im Browser (IndexedDB)\n• Sofortige Kollaboration per BroadcastChannel & WebRTC", col2: "", notes: "Betonen: Datenschutz durch Architektur statt nur durch Verträge." },
+            { id: "sl-3", layout: "two-col", kicker: "Vergleich", title: "Klassische SaaS vs. Local-First", subtitle: "", body: "Klassische Cloud-Tools:\n• Laufende Lizenzkosten pro Nutzer\n• Daten liegen auf Drittservern\n• Abhängig von Internetverbindung", col2: "HTML-Only Local-First:\n• Null laufende Plattformkosten\n• Volle Datenhoheit auf dem Endgerät\n• 100 % offline-fähig & druckbereit", notes: "Auf Rückfragen zu Backups eingehen: JSON-Export und Merge." },
+            { id: "sl-4", layout: "quote", kicker: "Leitsatz", title: "Einfachheit schlägt Komplexität.", subtitle: "— Architekturprinzip unserer Werkzeug-Suite", body: "", col2: "", notes: "Kurze Pause von 3 Sekunden wirken lassen." },
+            { id: "sl-5", layout: "content", kicker: "Ausblick", title: "Nächste Schritte im Pilotbetrieb", subtitle: "4-Wochen-Plan", body: "1. Auswahl von zwei Pilotteams\n2. Gemeinsamer Kickoff-Workshop (90 Min.)\n3. Feedback-Runde & Rollout-Entscheidung", col2: "", notes: "Fragen aus dem Publikum öffnen und Kontakt einblenden." }
+          ]
+        }
+      };
+    }
+
+    const CODE_RX = new RegExp("\\x60([^\\x60]+)\\x60", "g");
+    const STRIP_RX = new RegExp("[*_\\x60>-]", "g");
+
+    function mdToHtml(md) {
+      const lines = String(md || "").split(/\r?\n/);
+      let out = [], inUl = false;
+      const inline = (t) => esc(t)
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/\*([^*]+)\*/g, "<em>$1</em>")
+        .replace(CODE_RX, "<code>$1</code>");
+      const closeUl = () => { if (inUl) { out.push("</ul>"); inUl = false; } };
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (!line) { closeUl(); continue; }
+        if (line === "---") { closeUl(); out.push("<hr>"); continue; }
+        if (line.startsWith("### ")) { closeUl(); out.push("<h3>" + inline(line.slice(4)) + "</h3>"); continue; }
+        if (line.startsWith("## ")) { closeUl(); out.push("<h2>" + inline(line.slice(3)) + "</h2>"); continue; }
+        if (line.startsWith("# ")) { closeUl(); out.push("<h1>" + inline(line.slice(2)) + "</h1>"); continue; }
+        if (line.startsWith("> ")) { closeUl(); out.push("<blockquote>" + inline(line.slice(2)) + "</blockquote>"); continue; }
+        if (line.startsWith("- ") || line.startsWith("* ")) {
+          if (!inUl) { out.push("<ul>"); inUl = true; }
+          out.push("<li>" + inline(line.slice(2)) + "</li>");
+          continue;
+        }
+        closeUl();
+        out.push("<p>" + inline(line) + "</p>");
+      }
+      closeUl();
+      return out.join("\n");
+    }
+
+    function htmlToMd(container) {
+      const lines = [];
+      const tick = String.fromCharCode(96);
+      function walkInline(node) {
+        if (node.nodeType === 3) return node.nodeValue || "";
+        if (node.nodeType !== 1) return "";
+        const tag = node.tagName.toLowerCase();
+        const inner = Array.from(node.childNodes).map(walkInline).join("");
+        if (tag === "strong" || tag === "b") return "**" + inner + "**";
+        if (tag === "em" || tag === "i") return "*" + inner + "*";
+        if (tag === "code") return tick + inner + tick;
+        if (tag === "br") return "\n";
+        return inner;
+      }
+      Array.from(container.childNodes).forEach(node => {
+        if (node.nodeType === 3) {
+          const t = node.nodeValue.trim();
+          if (t) lines.push(t, "");
+          return;
+        }
+        if (node.nodeType !== 1) return;
+        const tag = node.tagName.toLowerCase();
+        if (tag === "h1") lines.push("# " + walkInline(node).trim(), "");
+        else if (tag === "h2") lines.push("## " + walkInline(node).trim(), "");
+        else if (tag === "h3") lines.push("### " + walkInline(node).trim(), "");
+        else if (tag === "blockquote") lines.push("> " + walkInline(node).trim(), "");
+        else if (tag === "hr") lines.push("---", "");
+        else if (tag === "ul" || tag === "ol") {
+          Array.from(node.querySelectorAll("li")).forEach(li => lines.push("- " + walkInline(li).trim()));
+          lines.push("");
+        } else {
+          const txt = walkInline(node).trim();
+          if (txt) lines.push(txt, "");
+        }
+      });
+      return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+    }
+
+    function countSyllablesDe(word) {
+      const w = word.toLowerCase().replace(/[^a-zäöüß]/g, "");
+      if (!w) return 0;
+      const groups = w.match(/[aeiouyäöü]+/g);
+      return Math.max(1, groups ? groups.length : 1);
+    }
+    function analyzeText(md) {
+      const plain = String(md || "").replace(/^#+\s*/gm, "").replace(STRIP_RX, " ");
+      const words = plain.split(/\s+/).filter(w => /[a-zA-ZäöüÄÖÜß0-9]/.test(w));
+      const sentences = plain.split(/[.!?]+/).filter(s => s.trim().length > 2);
+      const paras = String(md || "").split(/\n\s*\n/).filter(p => p.trim().length > 0);
+      const wCount = words.length;
+      const sCount = Math.max(1, sentences.length);
+      const syllables = words.reduce((a, w) => a + countSyllablesDe(w), 0);
+      const asl = wCount / sCount;
+      const asw = wCount ? syllables / wCount : 1.5;
+      const flesch = wCount ? Math.max(0, Math.min(100, Math.round(180 - asl - 58.5 * asw))) : 0;
+      let label = "Kein Text";
+      if (wCount) {
+        if (flesch >= 75) label = "Sehr leicht lesbar";
+        else if (flesch >= 60) label = "Gut lesbar (Standard)";
+        else if (flesch >= 45) label = "Mittelschwer (Fachtext)";
+        else if (flesch >= 30) label = "Anspruchsvoll";
+        else label = "Sehr komplex";
+      }
+      $("#stWords").textContent = String(wCount);
+      $("#stChars").textContent = String(plain.replace(/\s+/g, " ").trim().length);
+      $("#stParas").textContent = String(paras.length);
+      $("#stAvgSent").textContent = (wCount ? asl.toFixed(1).replace(".", ",") : "0") + " Wörter";
+      $("#stReadTime").textContent = Math.max(1, Math.ceil(wCount / 210)) + " Min.";
+      $("#stFlesch").textContent = String(flesch);
+      $("#stFleschLabel").textContent = label;
+    }
+
+    let state = createSampleState();
+    let mdMode = false;
+    let activeView = "doc";
+    let saveTimer = null;
+
+    function activeDoc() { return state.documents.find(d => d.id === state.activeDocId) || state.documents[0]; }
+    function activeSlide() {
+      const idx = Math.max(0, Math.min(state.deck.slides.length - 1, state.activeSlideIdx || 0));
+      state.activeSlideIdx = idx;
+      return state.deck.slides[idx];
+    }
+
+    function markDirty(broadcast = true) {
+      state.updatedAt = Date.now();
+      const pill = $("#saveStatus");
+      if (pill) { pill.className = "pill"; pill.innerHTML = '<span class="dot"></span>Speichere...'; }
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(async () => {
+        await saveData(state);
+        if (pill) { pill.className = "pill ok"; pill.innerHTML = '<span class="dot"></span>Lokal gespeichert'; }
+      }, 220);
+      if (broadcast) broadcastState();
+    }
+
+    function renderDocList() {
+      const host = $("#docList");
+      host.innerHTML = "";
+      state.documents.forEach(d => {
+        const btn = document.createElement("button");
+        btn.className = "doc-item" + (d.id === state.activeDocId ? " active" : "");
+        btn.innerHTML = '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(d.title || "Ohne Titel") + "</span>";
+        btn.onclick = () => { state.activeDocId = d.id; renderDocEditor(); };
+        host.appendChild(btn);
+      });
+    }
+
+    function renderOutline(md) {
+      const host = $("#outlineList");
+      const headings = [];
+      String(md || "").split(/\r?\n/).forEach(l => {
+        const m = /^(#{1,3})\s+(.+)/.exec(l.trim());
+        if (m) headings.push({ lvl: m[1].length, text: m[2].trim() });
+      });
+      if (!headings.length) {
+        host.innerHTML = '<li style="font-size:12.5px;color:var(--sub);padding:4px 8px;">Keine Überschriften (H1–H3)</li>';
+        return;
+      }
+      host.innerHTML = "";
+      headings.forEach((h, idx) => {
+        const li = document.createElement("li");
+        const b = document.createElement("button");
+        b.className = "lvl-" + h.lvl;
+        b.textContent = h.text;
+        b.onclick = () => {
+          const els = $$("h1, h2, h3", $("#wysiwygEditor"));
+          if (els[idx]) els[idx].scrollIntoView({ behavior: "smooth", block: "center" });
+        };
+        li.appendChild(b);
+        host.appendChild(li);
+      });
+    }
+
+    function renderDocEditor() {
+      const doc = activeDoc();
+      renderDocList();
+      $("#docTitleInput").value = doc.title || "";
+      $("#mdEditor").value = doc.markdown || "";
+      $("#wysiwygEditor").innerHTML = mdToHtml(doc.markdown || "");
+      renderOutline(doc.markdown || "");
+      analyzeText(doc.markdown || "");
+    }
+
+    function renderSlideMarkup(sl, idx, total) {
+      let inner = "";
+      if (sl.kicker) inner += '<div class="sl-kicker">' + esc(sl.kicker) + "</div>";
+      if (sl.layout === "quote") {
+        inner += '<div class="sl-quote">„' + esc(sl.title) + '“</div>';
+        if (sl.subtitle) inner += '<div class="sl-sub" style="margin-top:16px;">' + esc(sl.subtitle) + "</div>";
+      } else if (sl.layout === "two-col") {
+        inner += '<h2 class="sl-title">' + esc(sl.title) + "</h2>";
+        if (sl.subtitle) inner += '<div class="sl-sub">' + esc(sl.subtitle) + "</div>";
+        inner += '<div class="sl-cols"><div class="sl-body">' + esc(sl.body) + '</div><div class="sl-body">' + esc(sl.col2) + "</div></div>";
+      } else if (sl.layout === "title") {
+        inner += '<h1 class="sl-title" style="font-size:clamp(28px,3.6vw,46px);">' + esc(sl.title) + "</h1>";
+        if (sl.subtitle) inner += '<div class="sl-sub">' + esc(sl.subtitle) + "</div>";
+      } else {
+        inner += '<h2 class="sl-title">' + esc(sl.title) + "</h2>";
+        if (sl.subtitle) inner += '<div class="sl-sub">' + esc(sl.subtitle) + "</div>";
+        inner += '<div class="sl-body">' + esc(sl.body) + "</div>";
+      }
+      inner += '<div class="sl-footer">' + (idx + 1) + " / " + total + "</div>";
+      return inner;
+    }
+
+    function renderSlides() {
+      const slides = state.deck.slides;
+      const sl = activeSlide();
+      const idx = state.activeSlideIdx;
+      const theme = state.deck.theme || "theme-light";
+      $("#deckTheme").value = theme;
+
+      const thumbs = $("#slideThumbs");
+      thumbs.innerHTML = "";
+      slides.forEach((s, i) => {
+        const div = document.createElement("button");
+        div.className = "slide-thumb" + (i === idx ? " active" : "");
+        div.innerHTML = '<div class="slide-thumb-num">Folie ' + (i + 1) + '</div><div class="slide-thumb-title">' + esc(s.title || "Ohne Titel") + "</div>";
+        div.onclick = () => { state.activeSlideIdx = i; renderSlides(); broadcastSlideIdx(); };
+        thumbs.appendChild(div);
+      });
+
+      const stage = $("#slidePreview");
+      stage.className = "slide-canvas " + theme;
+      stage.innerHTML = renderSlideMarkup(sl, idx, slides.length);
+
+      $("#slLayout").value = sl.layout || "content";
+      $("#slKicker").value = sl.kicker || "";
+      $("#slTitle").value = sl.title || "";
+      $("#slSub").value = sl.subtitle || "";
+      $("#slBody").value = sl.body || "";
+      $("#slCol2").value = sl.col2 || "";
+      $("#slNotes").value = sl.notes || "";
+
+      if (!$("#presentOverlay").classList.contains("hidden")) renderPresentOverlay();
+      if (isPresenter) renderPresenterScreen();
+    }
+
+    function renderPresentOverlay() {
+      const slides = state.deck.slides;
+      const idx = state.activeSlideIdx;
+      const canvas = $("#presentCanvas");
+      canvas.className = "slide-canvas " + (state.deck.theme || "theme-light");
+      canvas.innerHTML = renderSlideMarkup(slides[idx], idx, slides.length);
+      $("#presCounter").textContent = (idx + 1) + " / " + slides.length;
+    }
+
+    function renderPresenterScreen() {
+      const slides = state.deck.slides;
+      const idx = Math.max(0, Math.min(slides.length - 1, state.activeSlideIdx || 0));
+      const theme = state.deck.theme || "theme-light";
+      $("#pvCounter").textContent = (idx + 1) + " / " + slides.length;
+      const cur = $("#pvCurrent");
+      cur.className = "slide-canvas " + theme;
+      cur.innerHTML = renderSlideMarkup(slides[idx], idx, slides.length);
+      $("#pvNotes").textContent = slides[idx].notes || "(Keine Sprechernotizen für diese Folie)";
+      const nxt = $("#pvNextSlide");
+      if (slides[idx + 1]) {
+        nxt.className = "slide-canvas " + theme;
+        nxt.innerHTML = renderSlideMarkup(slides[idx + 1], idx + 1, slides.length);
+      } else {
+        nxt.className = "slide-canvas theme-dark";
+        nxt.innerHTML = '<div class="sl-sub" style="text-align:center;">Ende der Präsentation</div>';
+      }
+    }
+
+    const bc = "BroadcastChannel" in window ? new BroadcastChannel("document-slide-studio-sync") : null;
+    if (bc) {
+      bc.onmessage = (ev) => {
+        const msg = ev.data;
+        if (!msg || msg.sender === NODE_ID) return;
+        if (msg.type === "STATE" && msg.state) { state = msg.state; renderAll(); }
+        else if (msg.type === "SLIDE_IDX" && typeof msg.idx === "number") { state.activeSlideIdx = msg.idx; renderSlides(); }
+      };
+    }
+    function broadcastSlideIdx() { if (bc) bc.postMessage({ type: "SLIDE_IDX", sender: NODE_ID, idx: state.activeSlideIdx }); }
+
+    let rtcPc = null, rtcDc = null;
+    function setupRtc(dc) {
+      rtcDc = dc;
+      dc.onopen = () => {
+        $("#rtcLog").textContent = "Status: P2P verbunden!";
+        $("#peerStatus").classList.remove("hidden");
+        toast("P2P verbunden!");
+        dc.send(JSON.stringify({ type: "STATE", sender: NODE_ID, state }));
+      };
+      dc.onclose = () => { $("#rtcLog").textContent = "Status: Getrennt."; $("#peerStatus").classList.add("hidden"); };
+      dc.onmessage = (e) => {
+        try {
+          const msg = JSON.parse(e.data);
+          if (msg.type === "STATE" && msg.state && msg.sender !== NODE_ID) { mergeState(msg.state); renderAll(); toast("P2P-Update übernommen."); }
+        } catch {}
+      };
+    }
+    function createPc() {
+      const url = $("#iceUrl").value.trim() || "stun:stun.l.google.com:19302";
+      const pc = new RTCPeerConnection({ iceServers: [{ urls: url }] });
+      pc.onicegatheringstatechange = () => {
+        if (pc.iceGatheringState === "complete" && pc.localDescription) {
+          $("#rtcLocal").value = JSON.stringify(pc.localDescription);
+          $("#rtcLog").textContent = "Status: SDP bereit zum Kopieren.";
+        }
+      };
+      return pc;
+    }
+    function broadcastState() {
+      if (bc) bc.postMessage({ type: "STATE", sender: NODE_ID, state });
+      if (rtcDc && rtcDc.readyState === "open") { try { rtcDc.send(JSON.stringify({ type: "STATE", sender: NODE_ID, state })); } catch {} }
+    }
+
+    async function encodeHash(obj) {
+      const bytes = new TextEncoder().encode(JSON.stringify(obj));
+      let payload = bytes, prefix = "raw:";
+      if ("CompressionStream" in window) {
+        const cs = new CompressionStream("gzip");
+        const w = cs.writable.getWriter(); w.write(bytes); w.close();
+        payload = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+        prefix = "gz:";
+      }
+      let bin = ""; for (const b of payload) bin += String.fromCharCode(b);
+      return "#snap=" + prefix + btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+    async function tryLoadHash() {
+      if (!location.hash.startsWith("#snap=")) return false;
+      try {
+        const raw = location.hash.slice(6);
+        const isGz = raw.startsWith("gz:");
+        const b64 = raw.replace(/^(gz:|raw:)/, "").replace(/-/g, "+").replace(/_/g, "/");
+        const bin = atob(b64); const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        let text;
+        if (isGz && "DecompressionStream" in window) {
+          const ds = new DecompressionStream("gzip");
+          const w = ds.writable.getWriter(); w.write(bytes); w.close();
+          text = await new Response(ds.readable).text();
+        } else text = new TextDecoder().decode(bytes);
+        const parsed = JSON.parse(text);
+        if (parsed && Array.isArray(parsed.documents)) {
+          state = parsed; history.replaceState(null, "", location.pathname + location.search);
+          toast("Snapshot aus Link geladen."); return true;
+        }
+      } catch {}
+      return false;
+    }
+
+    function mergeState(inc) {
+      if (!inc) return 0;
+      let count = 0;
+      if (Array.isArray(inc.documents)) {
+        for (const d of inc.documents) {
+          const loc = state.documents.find(x => x.id === d.id);
+          if (!loc) { state.documents.push(d); count++; }
+          else if ((d.updatedAt || 0) > (loc.updatedAt || 0)) { Object.assign(loc, d); count++; }
+        }
+      }
+      if (inc.deck && Array.isArray(inc.deck.slides)) {
+        for (const s of inc.deck.slides) {
+          if (!state.deck.slides.some(x => x.id === s.id)) { state.deck.slides.push(s); count++; }
+        }
+      }
+      state.updatedAt = Date.now();
+      saveData(state);
+      return count;
+    }
+
+    function download(name, content, mime) {
+      const url = URL.createObjectURL(new Blob([content], { type: mime }));
+      const a = document.createElement("a"); a.href = url; a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function renderAll() {
+      if (isPresenter) { renderPresenterScreen(); return; }
+      renderDocEditor();
+      renderSlides();
+    }
+
+    if (!isPresenter) {
+      $$("nav.view-tabs button").forEach(btn => {
+        btn.onclick = () => {
+          activeView = btn.dataset.view;
+          $$("nav.view-tabs button").forEach(b => b.setAttribute("aria-selected", String(b === btn)));
+          $("#view-doc").classList.toggle("hidden", activeView !== "doc");
+          $("#view-slides").classList.toggle("hidden", activeView !== "slides");
+        };
+      });
+
+      $("#btnNewDoc").onclick = () => {
+        const id = "doc-" + uid().slice(0, 6);
+        state.documents.unshift({ id, title: "Neues Dokument", updatedAt: Date.now(), markdown: "# Neues Dokument\n\nBeginnen Sie hier zu schreiben..." });
+        state.activeDocId = id;
+        markDirty(); renderDocEditor();
+      };
+
+      $("#docTitleInput").oninput = (e) => {
+        const d = activeDoc(); d.title = e.target.value; d.updatedAt = Date.now();
+        markDirty(); renderDocList();
+      };
+
+      $("#wysiwygEditor").oninput = () => {
+        const d = activeDoc();
+        d.markdown = htmlToMd($("#wysiwygEditor"));
+        d.updatedAt = Date.now();
+        $("#mdEditor").value = d.markdown;
+        renderOutline(d.markdown);
+        analyzeText(d.markdown);
+        markDirty();
+      };
+
+      $("#mdEditor").oninput = (e) => {
+        const d = activeDoc();
+        d.markdown = e.target.value;
+        d.updatedAt = Date.now();
+        $("#wysiwygEditor").innerHTML = mdToHtml(d.markdown);
+        renderOutline(d.markdown);
+        analyzeText(d.markdown);
+        markDirty();
+      };
+
+      $("#btnToggleMd").onclick = () => {
+        mdMode = !mdMode;
+        $("#btnToggleMd").classList.toggle("active", mdMode);
+        $("#wysiwygEditor").classList.toggle("hidden", mdMode);
+        $("#mdEditor").classList.toggle("hidden", !mdMode);
+        if (!mdMode) $("#wysiwygEditor").innerHTML = mdToHtml(activeDoc().markdown);
+      };
+
+      $$("[data-cmd]").forEach(btn => {
+        btn.onclick = () => {
+          const cmd = btn.dataset.cmd;
+          if (mdMode) {
+            const ta = $("#mdEditor");
+            const map = { h1: "\n# ", h2: "\n## ", h3: "\n### ", bold: "**Text**", italic: "*Text*", ul: "\n- Punkt", quote: "\n> Zitat", hr: "\n---\n" };
+            ta.setRangeText(map[cmd] || "", ta.selectionStart, ta.selectionEnd, "end");
+            ta.dispatchEvent(new Event("input"));
+            ta.focus();
+          } else {
+            $("#wysiwygEditor").focus();
+            if (cmd === "bold") document.execCommand("bold");
+            else if (cmd === "italic") document.execCommand("italic");
+            else if (cmd === "ul") document.execCommand("insertUnorderedList");
+            else if (cmd === "hr") document.execCommand("insertHorizontalRule");
+            else if (cmd === "quote") document.execCommand("formatBlock", false, "blockquote");
+            else if (cmd === "h1" || cmd === "h2" || cmd === "h3") document.execCommand("formatBlock", false, cmd);
+            $("#wysiwygEditor").dispatchEvent(new Event("input"));
+          }
+        };
+      });
+
+      const bindSlideField = (sel, key) => {
+        $(sel).oninput = (e) => {
+          const sl = activeSlide(); sl[key] = e.target.value; state.deck.updatedAt = Date.now();
+          markDirty(); renderSlides();
+        };
+      };
+      bindSlideField("#slLayout", "layout");
+      bindSlideField("#slKicker", "kicker");
+      bindSlideField("#slTitle", "title");
+      bindSlideField("#slSub", "subtitle");
+      bindSlideField("#slBody", "body");
+      bindSlideField("#slCol2", "col2");
+      bindSlideField("#slNotes", "notes");
+
+      $("#deckTheme").onchange = (e) => { state.deck.theme = e.target.value; markDirty(); renderSlides(); };
+      $("#btnAddSlide").onclick = () => {
+        state.deck.slides.push({ id: "sl-" + uid().slice(0, 6), layout: "content", kicker: "Kapitel", title: "Neue Folie", subtitle: "", body: "• Punkt 1\n• Punkt 2", col2: "", notes: "" });
+        state.activeSlideIdx = state.deck.slides.length - 1;
+        markDirty(); renderSlides();
+      };
+      $("#btnSlideDup").onclick = () => {
+        const copy = { ...activeSlide(), id: "sl-" + uid().slice(0, 6) };
+        state.deck.slides.splice(state.activeSlideIdx + 1, 0, copy);
+        state.activeSlideIdx++;
+        markDirty(); renderSlides();
+      };
+      $("#btnSlideDel").onclick = () => {
+        if (state.deck.slides.length <= 1) return toast("Mindestens eine Folie erforderlich.");
+        state.deck.slides.splice(state.activeSlideIdx, 1);
+        state.activeSlideIdx = Math.max(0, state.activeSlideIdx - 1);
+        markDirty(); renderSlides();
+      };
+      $("#btnSlideUp").onclick = () => {
+        const i = state.activeSlideIdx; if (i <= 0) return;
+        [state.deck.slides[i - 1], state.deck.slides[i]] = [state.deck.slides[i], state.deck.slides[i - 1]];
+        state.activeSlideIdx--; markDirty(); renderSlides();
+      };
+      $("#btnSlideDown").onclick = () => {
+        const i = state.activeSlideIdx; if (i >= state.deck.slides.length - 1) return;
+        [state.deck.slides[i + 1], state.deck.slides[i]] = [state.deck.slides[i], state.deck.slides[i + 1]];
+        state.activeSlideIdx++; markDirty(); renderSlides();
+      };
+
+      const stepSlide = (delta) => {
+        state.activeSlideIdx = Math.max(0, Math.min(state.deck.slides.length - 1, state.activeSlideIdx + delta));
+        renderSlides(); broadcastSlideIdx();
+      };
+      $("#btnStartPresent").onclick = () => { $("#presentOverlay").classList.remove("hidden"); renderPresentOverlay(); };
+      $("#btnPresExit").onclick = () => $("#presentOverlay").classList.add("hidden");
+      $("#btnPresPrev").onclick = () => stepSlide(-1);
+      $("#btnPresNext").onclick = () => stepSlide(1);
+      $("#btnOpenPresenter").onclick = () => {
+        const u = new URL(location.href); u.searchParams.set("presenter", "1");
+        window.open(u.toString(), "_blank");
+      };
+      document.addEventListener("keydown", (e) => {
+        if ($("#presentOverlay").classList.contains("hidden")) return;
+        if (e.key === "Escape") $("#presentOverlay").classList.add("hidden");
+        else if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); stepSlide(1); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); stepSlide(-1); }
+      });
+
+      $("#btnCollab").onclick = () => $("#collabDialog").showModal();
+      $("#btnExportDlg").onclick = () => $("#exportDialog").showModal();
+      $("#btnPrint").onclick = () => window.print();
+      $$("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
+
+      $("#btnRtcOffer").onclick = async () => {
+        try { rtcPc = createPc(); setupRtc(rtcPc.createDataChannel("doc-sync")); await rtcPc.setLocalDescription(await rtcPc.createOffer()); $("#rtcLog").textContent = "Status: Sammle ICE..."; }
+        catch (e) { $("#rtcLog").textContent = "Fehler: " + e.message; }
+      };
+      $("#btnRtcAccept").onclick = async () => {
+        try { rtcPc = createPc(); rtcPc.ondatachannel = ev => setupRtc(ev.channel); await rtcPc.setRemoteDescription(JSON.parse($("#rtcRemote").value.trim())); await rtcPc.setLocalDescription(await rtcPc.createAnswer()); $("#rtcLog").textContent = "Status: Erstelle Answer..."; }
+        catch (e) { $("#rtcLog").textContent = "Fehler: " + e.message; }
+      };
+      $("#btnRtcAnswer").onclick = async () => {
+        try { await rtcPc.setRemoteDescription(JSON.parse($("#rtcRemote").value.trim())); $("#rtcLog").textContent = "Status: Verbinde..."; }
+        catch (e) { $("#rtcLog").textContent = "Fehler: " + e.message; }
+      };
+      $("#btnShareHash").onclick = async () => {
+        const url = location.origin + location.pathname + await encodeHash(state);
+        $("#shareHashOut").value = url;
+        try { await navigator.clipboard.writeText(url); toast("Link kopiert!"); } catch { toast("Link erstellt."); }
+      };
+
+      $("#btnExpMd").onclick = () => {
+        const d = activeDoc();
+        download((d.title || "dokument").replace(/\s+/g, "_") + ".md", d.markdown || "", "text/markdown;charset=utf-8");
+      };
+      $("#btnExpHtml").onclick = () => {
+        const d = activeDoc();
+        const htmlDoc = '<!doctype html><html lang="de"><head><meta charset="utf-8"><title>' + esc(d.title) + '</title><style>body{font-family:system-ui,sans-serif;max-width:780px;margin:40px auto;padding:0 20px;line-height:1.65;color:#221e32;}h2{color:#613bd6;}blockquote{border-left:4px solid #613bd6;padding:8px 14px;background:#f1edff;}</style></head><body>' + mdToHtml(d.markdown) + "</body></html>";
+        download((d.title || "dokument").replace(/\s+/g, "_") + ".html", htmlDoc, "text/html;charset=utf-8");
+      };
+      $("#btnExpJson").onclick = () => download("dokument-praesentations-studio.json", JSON.stringify(state, null, 2), "application/json");
+      $("#fileJsonReplace").onchange = async (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        try { const p = JSON.parse(await f.text()); if (!Array.isArray(p.documents)) throw new Error("Ungültig"); state = p; markDirty(); renderAll(); toast("Projekt geladen."); $("#exportDialog").close(); }
+        catch (err) { toast("Fehler: " + err.message); }
+        e.target.value = "";
+      };
+      $("#fileJsonMerge").onchange = async (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        try { const n = mergeState(JSON.parse(await f.text())); renderAll(); toast(n + " Elemente zusammengeführt."); $("#exportDialog").close(); }
+        catch (err) { toast("Fehler: " + err.message); }
+        e.target.value = "";
+      };
+      $("#btnResetSample").onclick = () => { state = createSampleState(); markDirty(); renderAll(); toast("Beispieldaten geladen."); $("#exportDialog").close(); };
+    } else {
+      $("#mainApp").classList.add("hidden");
+      $("#presenterView").classList.remove("hidden");
+      let sec = 0, running = false, iv = null;
+      const fmtT = (s) => String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+      $("#pvTimerToggle").onclick = () => {
+        running = !running;
+        if (running) iv = setInterval(() => { sec++; $("#pvTimer").textContent = fmtT(sec); }, 1000);
+        else clearInterval(iv);
+      };
+      $("#pvTimerReset").onclick = () => { clearInterval(iv); running = false; sec = 0; $("#pvTimer").textContent = "00:00"; };
+      $("#pvPrev").onclick = () => { state.activeSlideIdx = Math.max(0, state.activeSlideIdx - 1); renderPresenterScreen(); broadcastSlideIdx(); };
+      $("#pvNext").onclick = () => { state.activeSlideIdx = Math.min(state.deck.slides.length - 1, state.activeSlideIdx + 1); renderPresenterScreen(); broadcastSlideIdx(); };
+    }
+
+    (async () => {
+      const fromHash = await tryLoadHash();
+      if (!fromHash) {
+        const saved = await loadData();
+        if (saved && Array.isArray(saved.documents)) state = saved;
+      }
+      renderAll();
+    })();
+  
+  /* ===== Progressive WebMCP Adapter (W3C toolManager + Chrome modelContext) ===== */
+  (function registerWebMcpTools() {
+    const tools = [
+      {
+        name: "get_document_stats",
+        title: "Dokument-Statistiken abrufen",
+        description: "Liefert Wortzahl, Zeichenzahl und Lesbarkeits-Kennzahlen für alle oder das aktive Dokument.",
+        inputSchema: { type: "object", properties: {} },
+        annotations: { readOnlyHint: true, consequentialHint: false },
+        execute: async () => {
+          const docs = (state && state.documents) || [];
+          const active = typeof activeDoc === "function" ? activeDoc() : docs[0];
+          const analysis = active && typeof analyzeText === "function" ? analyzeText(active.markdown || "") : null;
+          return { documentCount: docs.length, activeDocId: active ? active.id : null, activeTitle: active ? active.title : "", analysis, documents: docs.map(d => ({ id: d.id, title: d.title, chars: (d.markdown || "").length })) };
+        }
+      },
+      {
+        name: "list_slides",
+        title: "Präsentationsfolien auflisten",
+        description: "Listet alle Folien des aktuellen Decks mit Layout und Titel.",
+        inputSchema: { type: "object", properties: {} },
+        annotations: { readOnlyHint: true, consequentialHint: false },
+        execute: async () => {
+          const slides = (state && state.deck && state.deck.slides) || [];
+          return { deckTitle: state && state.deck ? state.deck.title : "", slideCount: slides.length, slides: slides.map((s, idx) => ({ index: idx + 1, id: s.id, layout: s.layout, title: s.title, kicker: s.kicker || "" })) };
+        }
+      }
+    ];
+    try {
+      Object.defineProperty(window, "__WEBMCP_TOOLS__", {
+        value: Object.freeze(tools.map(t => Object.freeze({
+          app: "document-slide-studio",
+          name: t.name,
+          title: t.title,
+          description: t.description,
+          inputSchema: t.inputSchema,
+          annotations: t.annotations
+        }))),
+        writable: false,
+        configurable: true
+      });
+    } catch (_) {}
+    for (const t of tools) {
+      try {
+        if (typeof window !== "undefined" && window.toolManager && typeof window.toolManager.registerTool === "function") {
+          window.toolManager.registerTool({
+            name: t.name,
+            naturalLanguageProperties: {
+              title: t.title,
+              description: t.description,
+              inputSchema: t.inputSchema,
+              annotations: t.annotations
+            },
+            execute: t.execute
+          });
+        }
+      } catch (_) {}
+      try {
+        if (typeof document !== "undefined" && document.modelContext && typeof document.modelContext.registerTool === "function") {
+          document.modelContext.registerTool({
+            name: t.name,
+            description: t.description,
+            inputSchema: t.inputSchema,
+            annotations: t.annotations,
+            execute: t.execute
+          });
+        }
+      } catch (_) {}
+    }
+  })();
+
+})();
+  </script>
+</body>
+</html>
