@@ -224,6 +224,51 @@ async function main(engine){
  await restore.click();assert.equal(await fresh.inputValue('#slNotes'),'LOKAL_A')
  await fresh.context().close();await a.context().close()
  // Testdoubles for both storage backends, scoped to this temporary page.
+ const linkSource=await page()
+ await linkSource.fill('#docTitleInput','Linkprobe')
+ await linkSource.waitForTimeout(500)
+ await linkSource.click('#btnCollab');await linkSource.click('#btnShareHash')
+ await linkSource.waitForFunction(()=>document.querySelector('#shareHashOut').value.includes('#snap='))
+ const sharedLink=await linkSource.inputValue('#shareHashOut')
+ assert.ok(sharedLink.startsWith(url+'#snap='))
+ await linkSource.context().close()
+ for(const withData of [true,false]){
+  const target=await page()
+  if(withData){
+   await target.click('[data-view=slides]');await target.fill('#slNotes','LOKALE_NOTIZ')
+   await target.waitForTimeout(500)
+   await target.goto(url+'?open=1'+sharedLink.slice(url.length))
+   await target.waitForTimeout(400)
+   assert.equal(await target.evaluate(()=>testApi.state.documents.some(x=>x.title==='Linkprobe')),false)
+  }
+  target.removeAllListeners('dialog');target.on('dialog',d=>d.accept())
+  await target.goto(url+'?open=2'+sharedLink.slice(url.length))
+  const transferred=t=>t.waitForFunction(()=>!location.hash&&testApi.state.documents.some(x=>x.title==='Linkprobe'))
+  await transferred(target);await target.reload();await transferred(target)
+  const other=await page('',target.context());await transferred(other)
+  const backup=other.waitForEvent('download')
+  await other.locator('#btnExpJson').evaluate(b=>b.click())
+  const content=fs.readFileSync(await (await backup).path(),'utf8')
+  assert.match(content,/Linkprobe/)
+  if(withData){
+   assert.match(content,/LOKALE_NOTIZ/)
+   assert.doesNotMatch(await other.evaluate(()=>JSON.stringify(testApi.shared())),/LOKALE_NOTIZ/)
+  }
+  await target.context().close()
+ }
+ if(engine==='chromium'&&require('node:child_process').spawnSync('pdftotext',['-v']).status===0){
+   const print=await page()
+   await print.click('#btnToggleMd')
+   for(const text of ['PRIVATE_ALTENTWURF','FREIGABE_MARKER']){
+     await print.fill('#mdEditor',text);await print.waitForFunction(()=>document.querySelector('#saveStatus').innerText.includes('Lokal gespeichert'))
+   }
+   await print.click('#btnToggleMd');await print.click('#docChangeCount')
+   await print.locator('#docVersions details').filter({hasText:'PRIVATE_ALTENTWURF'}).first().locator('summary').click()
+   const input=await print.pdf({format:'A4'})
+   const text=require('node:child_process').execFileSync('pdftotext',['-','-'],{input,encoding:'utf8'})
+   assert.match(text,/FREIGABE_MARKER/);assert.doesNotMatch(text,/PRIVATE_ALTENTWURF|Dokumentfassungen/)
+   await print.context().close()
+ }
  const denied=await page()
  await denied.evaluate(async()=>{
    const fail=()=>{throw new DOMException('Test','QuotaExceededError')}

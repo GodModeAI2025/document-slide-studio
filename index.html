@@ -262,7 +262,13 @@
     @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}button:active{transform:none!important}}
     @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){body>header,header.topbar,dialog{background:var(--surface)!important;backdrop-filter:none!important}dialog::backdrop{background:#15121f}}
     @media (prefers-contrast:more){:root{--edge:currentColor;--sub:var(--ink)}button,input,textarea,select{border:1px solid currentColor!important}}
-    @media print{dialog{overflow:visible;max-height:none;max-width:none}}
+    #printContent{display:none}
+    @media print{
+      body>*:not(#printContent),dialog[open],dialog::backdrop{display:none!important}
+      #printContent{display:block!important;background:white;color:#111;line-height:1.55;overflow-wrap:anywhere}
+      #printContent .sl-body{white-space:pre-wrap}
+      #printContent h1,#printContent h2,#printContent h3{color:#111;break-after:avoid}
+    }
 
     button:disabled{cursor:not-allowed}
     dialog [role=status].dialog-notice{display:block;position:sticky;top:0;z-index:5;overflow-wrap:anywhere;padding:10px 14px;background:#302651;color:#fff}
@@ -293,7 +299,7 @@
         <span id="peerStatus" class="pill hidden"><span class="dot"></span>P2P aktiv</span>
         <button id="btnCollab" class="btn sm">Zusammenarbeiten</button>
         <button id="btnExportDlg" class="btn sm">Export / Import</button>
-        <button id="btnPrint" class="btn sm">A4 Druck / PDF</button>
+        <button id="btnPrint" class="btn sm">Aktuelle Ansicht als A4 / PDF drucken</button>
       </div>
     </header>
 
@@ -498,7 +504,7 @@
         <h3>3. Snapshot-Link (URL-Hash + Gzip)</h3>
         <p>Teilt Dokumente und Folien komprimiert im URL-Fragment ohne Server-Speicherung.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button id="btnShareHash" class="btn primary sm">Link erzeugen &amp; kopieren</button>
+          <button id="btnShareHash" class="btn primary sm">Link mit allen Dokumenten und Folien ohne Notizen erstellen</button>
           <input id="shareHashOut" aria-label="Freigabelink" type="text" readonly style="flex:1;padding:6px 10px;border:1px solid var(--edge);border-radius:8px;font-family:var(--mono);font-size:12px;">
         </div>
       </div>
@@ -1171,6 +1177,7 @@
 
     function shared(){
       const copy=structuredClone(state);
+      delete copy.privateArchives;
       for(const d of copy.documents)delete d.versions;
       for(const slide of copy.deck.slides){delete slide.notes;delete slide.noteLog}
       return copy
@@ -1204,7 +1211,7 @@
           return
         }
         if (msg.type === "STATE" && validProject(msg.state)) {
-          const incoming=msg.state;
+          const incoming=msg.state;incoming.privateArchives=state.privateArchives;
           for(const d of incoming.documents)delete d.versions;
           for(const sl of incoming.deck.slides){delete sl.notes;delete sl.noteLog}
           const sync=applyRemovals(state.deck,incoming.deck,["slides"]);
@@ -1270,10 +1277,27 @@
           text = await new Response(ds.readable).text();
         } else text = new TextDecoder().decode(bytes);
         const parsed = JSON.parse(text);
-        if (validProject(parsed)&&confirm("Geteiltes Projekt öffnen? Änderungen können dein lokales Projekt ersetzen.")) {
-          state = parsed; history.replaceState(null, "", location.pathname + location.search);
-          toast("Snapshot aus Link geladen."); return true;
+        if(!validProject(parsed)||parsed.documents.some(d=>typeof d.markdown!=="string"))throw Error();
+        const previous=await loadData();
+        if(!confirm(previous?"Geteilte Dokumente und Folien als aktuellen Stand speichern? Das bisherige Projekt bleibt im privaten JSON-Backup unter privateArchives erhalten.":"Geteilte Dokumente und Folien auf diesem Gerät speichern?"))return false;
+        delete parsed.privateArchives;
+        for(const d of parsed.documents)delete d.versions;
+        for(const slide of parsed.deck.slides){
+          delete slide.notes;delete slide.noteLog;
+          const local=previous?.deck.slides.find(x=>x.id===slide.id);
+          if(local){slide.notes=local.notes||"";slide.noteLog=noteLog(local)}
         }
+        if(previous){
+          const {privateArchives=[],...archive}=previous;
+          parsed.privateArchives=[...privateArchives,archive];
+          for(const d of parsed.documents){
+            const old=previous.documents.find(x=>x.id===d.id);
+            if(old){d.updatedAt=Math.max(Date.now(),(old.updatedAt||0)+1);combineDocs(d,old)}
+          }
+        }
+        if(!await saveData(parsed,true))return false;
+        state=parsed;history.replaceState(null,"",location.href.split("#")[0]);
+        toast("Dokumente und Folien lokal gespeichert.");return true;
       } catch {}
       return false;
     }
@@ -1476,6 +1500,17 @@
 
       $("#btnCollab").onclick = () => $("#collabDialog").showModal();
       $("#btnExportDlg").onclick = () => $("#exportDialog").showModal();
+      const printContent=document.createElement("article");
+      printContent.id="printContent";document.body.append(printContent);
+      window.addEventListener("beforeprint",()=>{
+        printContent.replaceChildren();
+        if(activeView==="slides"||isPresenter||audience||!$("#presentOverlay").classList.contains("hidden")){
+          if(state.deck.slides.length)printContent.innerHTML=renderSlideMarkup(activeSlide(),state.activeSlideIdx,state.deck.slides.length)
+        }else{
+          printContent.innerHTML=mdToHtml(activeDoc().markdown||"")
+        }
+      });
+      window.addEventListener("afterprint",()=>printContent.replaceChildren());
       $("#btnPrint").onclick = () => window.print();
       $$("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
 
