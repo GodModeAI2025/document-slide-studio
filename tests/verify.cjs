@@ -248,6 +248,36 @@ async function main(engine){
    await target.waitForTimeout(500);await target.reload();await target.waitForTimeout(300)
    return target
  }
+ for(const [left,right,take] of [['quote','two-col','quote'],['quote','two-col','two-col'],['content','title','title']]){
+  const first=await page(),second=await page()
+  for(const [t,value] of [[first,left],[second,right]]){
+   await t.click('[data-view=slides]')
+   await t.selectOption('#slLayout',value)
+   await t.focus('#slTitle')
+  }
+  const input=await exportJson(second)
+  await first.click('#btnExportDlg')
+  await first.setInputFiles('#fileJsonMerge',{name:'Probe.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(input))})
+  await first.waitForSelector('#exportDialog',{state:'hidden'})
+  await first.waitForSelector('#slideChoices button')
+  for(const key of [left,right]){
+   const label=await first.locator('#slLayout option[value="'+key+'"]').textContent()
+   const button=first.getByRole('button',{name:'Folie 1 · Layout · Übernehmen · '+label,exact:true})
+   assert.equal(await button.count(),1)
+   assert.equal(await button.innerText(),'Übernehmen · '+label)
+  }
+  const label=await first.locator('#slLayout option[value="'+take+'"]').textContent()
+  await first.getByRole('button',{name:'Folie 1 · Layout · Übernehmen · '+label,exact:true}).click()
+  assert.equal(await first.inputValue('#slLayout'),take)
+  assert.equal(await first.locator('#slideChoices button').count(),0)
+  assert.equal(await first.locator('#slidePreview').getAttribute('aria-label'),'Folie 1 · '+label)
+  assert.equal((await exportJson(first)).deck.slides[0].layout,take)
+  await first.waitForTimeout(600)
+  await first.reload();await first.click('[data-view=slides]')
+  assert.equal(await first.inputValue('#slLayout'),take)
+  assert.equal(await first.locator('#slideChoices button').count(),0)
+  await first.context().close();await second.context().close()
+ }
  const sections=await page()
  for(const width of [320,390,1366]){
    await sections.setViewportSize({width,height:800})

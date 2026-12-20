@@ -797,14 +797,17 @@
     function distinct(field){
       return [...new Set(alternatives(field).map(v=>v.value))]
     }
-    function offerChoice(host,label,values,select){
+    function layoutName(value){
+      return Array.from($("#slLayout").options).find(option=>option.value===value)?.textContent||"Unbekanntes Layout"
+    }
+    function offerChoice(host,label,values,select,describe=value=>value){
       const row=document.createElement("section"),title=document.createElement("strong");
       title.textContent=label+" wurde gleichzeitig geändert. Welche Fassung soll gelten?";
       row.append(title);
       for(const value of values){
         const button=document.createElement("button");
         button.className="btn";button.type="button";button.dataset.choice=label;
-        button.textContent="Übernehmen · "+(value||"(leer)");
+        button.textContent="Übernehmen · "+(describe(value)||"(leer)");
         button.setAttribute("aria-label",label+" · "+button.textContent);
         button.style.cssText="display:block;max-width:100%;margin-block:5px;height:auto;white-space:pre-wrap;overflow-wrap:anywhere";
         button.onclick=()=>select(value);row.append(button)
@@ -861,9 +864,16 @@
           const values=distinct(sl.fields?.[key]);
           if(values.length<2)continue;
           offerChoice(host,"Folie "+(i+1)+" · "+label,values,value=>{
-            changeField(sl,key,value);sl[key]=value;sl.updatedAt=Date.now();
-            state.activeSlideIdx=i;renderSlides();markDirty();$("#slTitle").focus()
-          })
+            const current=state.deck.slides.findIndex(item=>item.id===sl.id);
+            const target=state.deck.slides[current];
+            if(!target||!distinct(target.fields?.[key]).includes(value)){
+              showSlideChoices();toast("Fassung geändert. Bitte Auswahl erneut prüfen.");return
+            }
+            const editor=Object.keys(slideInputs).find(id=>slideInputs[id]===key);
+            if(editor)$(editor).draft=null;
+            changeField(target,key,value);target[key]=value;target.updatedAt=Date.now();
+            state.activeSlideIdx=current;renderSlides();markDirty();$("#slTitle").focus()
+          },key==="layout"?layoutName:undefined)
         }
       });
       host.hidden=!host.childElementCount
@@ -1249,6 +1259,8 @@
       });
 
       const stage = $("#slidePreview");
+      stage.setAttribute("role","group");
+      stage.setAttribute("aria-label","Folie "+(idx+1)+" · "+layoutName(sl.layout));
       stage.className = "slide-canvas " + theme;
       stage.innerHTML = renderSlideMarkup(sl, idx, slides.length);
 
