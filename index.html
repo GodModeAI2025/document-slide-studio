@@ -757,14 +757,17 @@
       $("#docChanges").hidden=!versions.length;
       $("#docChangeCount").textContent="Lokale Dokumentfassungen ("+versions.length+")";
       const host=$("#docVersions");host.replaceChildren();
-      for(const v of versions){
+      const note=document.createElement("p");
+      note.textContent="Neueste Fassung zuerst. Die Nummer zeigt die Position in dieser Liste.";
+      host.append(note);
+      for(const [index,v] of versions.entries()){
         if(!v||typeof v.markdown!=="string")continue;
         const entry=document.createElement("details"),summary=document.createElement("summary");
-        summary.textContent=new Date(v.updatedAt).toLocaleString("de-DE")+" · "+v.title;
+        const label="Fassung "+(index+1);
+        summary.textContent=label+" · "+new Date(v.updatedAt).toLocaleString("de-DE")+" · "+v.title;
         const text=document.createElement("pre");text.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:14rem;overflow:auto";
         text.tabIndex=0;text.textContent=v.markdown;
-        const button=document.createElement("button");button.className="btn sm";button.textContent="Fassung übernehmen";
-        button.setAttribute("aria-label","Fassung übernehmen · "+summary.textContent);
+        const button=document.createElement("button");button.className="btn sm";button.textContent=label+" übernehmen";
         button.onclick=()=>{
           editingDocs.delete(d.id);editDocument(d,{title:v.title,markdown:v.markdown});
           markDirty();renderDocEditor();$("#docChangeCount").focus();toast("Fassung übernommen")

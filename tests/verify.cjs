@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),pw=require('playwright'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{pathToFileURL}=require('node:url')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'offline-test-')),src=fs.readFileSync(path.resolve(__dirname,'../index.html'),'utf8'),file=path.join(dir,'index.html'),url=pathToFileURL(file).href
 const errors=[],requests=[]
-const hooks='loadData,saveData,get state(){return state},shared,markDirty,activeDoc,attach:setupRtc,htmlToMd,mdToHtml'
+const hooks='displayHistory,loadData,saveData,get state(){return state},shared,markDirty,activeDoc,attach:setupRtc,htmlToMd,mdToHtml'
 const cut=src.lastIndexOf('})();',src.indexOf('// Native Schaltflächen')-1)
 assert.ok(cut>0)
 fs.writeFileSync(file,src.slice(0,cut)+'\nwindow.testApi={'+hooks+'};\n'+src.slice(cut))
@@ -355,6 +355,35 @@ async function main(engine){
  assert.ok(await denied.isVisible('#writeProblem'))
  assert.doesNotMatch(await denied.locator('body').innerText(),/Lokal gespeichert/)
  await denied.context().close()
+ {
+  const screen=await page()
+  await screen.setViewportSize({width:320,height:800})
+  await screen.evaluate(()=>{
+   const d=testApi.activeDoc()
+   d.versions=['EINS','ZWEI','DREI'].map(mark=>({markdown:mark,title:'Gleicher Titel',updatedAt:123456789}))
+   testApi.displayHistory()
+  })
+  await screen.click('#docChangeCount')
+  const rows=screen.locator('#docVersions details')
+  assert.equal(new Set(await rows.locator('summary').allTextContents()).size,3)
+  const before=await screen.evaluate(()=>testApi.activeDoc().markdown)
+  for(let i=0;i<3;i++){
+   const summary=rows.nth(i).locator('summary')
+   await summary.press('Enter')
+   assert.equal(await rows.nth(i).locator('pre').innerText(),['EINS','ZWEI','DREI'][i])
+   assert.equal(await rows.nth(i).getByRole('button',{name:'Fassung '+(i+1)+' übernehmen',exact:true}).count(),1)
+   await summary.press('Enter')
+  }
+  assert.equal(await screen.evaluate(()=>testApi.activeDoc().markdown),before)
+  await rows.nth(1).locator('summary').click()
+  await screen.getByRole('button',{name:'Fassung 2 übernehmen',exact:true}).press('Space')
+  assert.equal(await screen.evaluate(()=>testApi.activeDoc().markdown),'ZWEI')
+  assert.doesNotMatch(await screen.evaluate(()=>JSON.stringify(testApi.shared())),/EINS|DREI/)
+  await screen.emulateMedia({media:'print'})
+  assert.equal(await screen.isVisible('#docVersions'),false)
+  assert.ok(await screen.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+  await screen.context().close()
+ }
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
  console.log(engine,'OK')
  }finally{await browser.close()}
