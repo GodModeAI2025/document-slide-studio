@@ -60,3 +60,7 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 ## Gleich datierte Dokumentfassungen unterscheidbar machen
 
 Die Positionsnummer verbindet Zusammenfassung und Übernahmeknopf. Der Test öffnet drei gleich datierte Varianten, schließt die Vorschau ohne Änderung und übernimmt die mittlere Fassung. Die lokale Historie bleibt im Druck ausgeblendet.
+
+## Folienlayouts in Konflikten auf Deutsch benennen
+
+Auswahl und Vorschau verwenden die Beschriftung der Layoutliste. In den Projektdaten bleiben die internen Werte erhalten. Die Tests lösen echte Konflikte in beide Richtungen auf.
