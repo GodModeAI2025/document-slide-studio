@@ -932,6 +932,7 @@
           const fresh=await loadData();
           if(!fresh?.deck?.slides||replacing)return false;
           const before=textOf(activeDoc());
+          showSaved(fresh);
           mergeNotes(state,fresh);
           if(isPresenter){renderPresenterScreen();return}
           if(before!==textOf(activeDoc())&&!document.activeElement?.matches("#docTitleInput,#mdEditor,#wysiwygEditor"))renderDocEditor();
@@ -1178,6 +1179,7 @@
       saveTimer = setTimeout(async () => {
         const reset=replacing;replacing=false;
         if(!await saveData(state,reset))return;
+        if(releasedId)showSaved(await loadData());
         if(!isPresenter){displayNotes(activeSlide());displayHistory()}
         if(!isPresenter)bc?.postMessage({type:"NOTES_SAVED",reset,sender:NODE_ID});
         if (pill) { pill.className = "pill ok"; pill.innerHTML = '<span class="dot"></span>Lokal gespeichert'; }
@@ -1352,30 +1354,71 @@
     const screens=new Map();
     const screenChannel=!screenId&&"BroadcastChannel" in window?new BroadcastChannel("document-slide-studio-audience"):null;
     const bc = !audience&&"BroadcastChannel" in window ? new BroadcastChannel("document-slide-studio-sync") : null;
-    function projection(){
-      const sl=activeSlide(),slide={};
-      for(const field of Object.keys(slideLabels))slide[field]=String(sl[field]||"");
-      return {type:"PUBLIC_SLIDE",slide,theme:state.deck.theme,idx:state.activeSlideIdx,total:state.deck.slides.length}
+    let releasedId=null,publicVersion="",shareGeneration=0;
+    function projection(deck,idx){
+      const sl=deck.slides[idx];
+      if(!sl)return null;
+      const fields=["layout","title","subtitle","kicker"];
+      if(!["title","quote"].includes(sl.layout))fields.push("body");
+      if(sl.layout==="two-col")fields.push("col2");
+      if(fields.some(key=>distinct(sl.fields?.[key]).length>1))return null;
+      const slide=Object.fromEntries(fields.map(key=>[key,String(sl[key]||"")]));
+      return {type:"PUBLIC_SLIDE",slide,theme:deck.theme,idx,total:deck.slides.length}
     }
     function displayPublic(msg){
+      if(audience&&msg?.type==="END_SHOW"){
+        $("#presentCanvas").replaceChildren();
+        $("#presCounter").textContent="Freigabe beendet";
+        return
+      }
       if(!audience||msg?.type!=="PUBLIC_SLIDE"||!msg.slide||!Number.isInteger(msg.idx)||!Number.isInteger(msg.total)||msg.idx<0||msg.idx>=msg.total)return;
       const canvas=$("#presentCanvas");
       canvas.className="slide-canvas "+(msg.theme||"theme-light");
       canvas.innerHTML=renderSlideMarkup(msg.slide,msg.idx,msg.total);
       $("#presCounter").textContent=(msg.idx+1)+" / "+msg.total
     }
-    function showPublic(){
-      if(audience||isPresenter)return;
-      const msg=projection();
-      screenChannel?.postMessage(msg);
+    function transmit(msg){
+      if(!$("#presentOverlay").classList.contains("hidden"))screenChannel?.postMessage(msg);
       for(const [tab,port] of screens){
         if(tab.closed){port.close();screens.delete(tab)}
         else port.postMessage(msg)
       }
     }
+    function endShow(){
+      shareGeneration++;
+      releasedId=null;publicVersion="";
+      transmit({type:"END_SHOW"});
+      for(const port of screens.values())port.close();
+      screens.clear();
+      $("#presentOverlay").classList.add("hidden")
+    }
+    function showPublic(idx=state.activeSlideIdx){
+      if(audience||isPresenter||(!screens.size&&$("#presentOverlay").classList.contains("hidden")))return;
+      releasedId=state.deck.slides[idx].id;
+      const msg=projection(state.deck,idx);
+      if(!msg){
+        publicVersion="";
+        transmit({type:"END_SHOW"});
+        toast("Bitte zuerst die widersprüchlichen Folieninhalte klären.");
+        return
+      }
+      publicVersion=JSON.stringify(msg);
+      transmit(msg)
+    }
+    // Nur die freigegebene Kennung aus der gespeicherten Fassung aktualisieren.
+    // Eine Löschung darf keine andere Folie auf den Bildschirm nachrücken lassen.
+    function showSaved(project){
+      if(!releasedId||!project?.deck?.slides)return;
+      const idx=project.deck.slides.findIndex(sl=>sl.id===releasedId);
+      if(idx<0){endShow();return}
+      const msg=projection(project.deck,idx);
+      if(!msg||JSON.stringify(msg)===publicVersion)return;
+      publicVersion=JSON.stringify(msg);
+      transmit(msg)
+    }
     if(screenChannel)screenChannel.onmessage=({data:msg})=>{
       if(audience)displayPublic(msg);
-      else if(msg?.type==="READY")showPublic()
+      else if(msg?.type==="READY"&&!$("#presentOverlay").classList.contains("hidden"))showPublic()
     };
     if(audience&&screenId)window.addEventListener("message",e=>{
       if(e.data!=="document-slide-studio:screen"||!e.ports[0])return;
@@ -1384,7 +1427,7 @@
       port.postMessage(screenId)
     });
     function openScreen(){
-      const address=new URL(location.href),id=uid();
+      const generation=shareGeneration,address=new URL(location.href),id=uid();
       address.search="?audience=1&screen="+encodeURIComponent(id);address.hash="";
       const tab=window.open("about:blank","_blank");
       if(!tab)return toast("Bitte Pop-ups für die Publikumsansicht erlauben.");
@@ -1394,7 +1437,7 @@
       // Kein Dokument und keine Notizen werden über postMessage versandt.
       let attempts=0,port;
       const timer=setInterval(()=>{
-        if(tab.closed||++attempts>35){
+        if(generation!==shareGeneration||tab.closed||++attempts>35){
           clearInterval(timer);port?.close();
           if(!tab.closed)toast("Publikumsfenster nicht erreichbar. Bitte erneut öffnen.");
           return
@@ -1403,16 +1446,23 @@
         const channel=new MessageChannel();
         port=channel.port1;
         port.onmessage=({data})=>{
-          if(data!==id)return;
+          if(data!==id||generation!==shareGeneration)return;
           clearInterval(timer);screens.set(tab,channel.port1);
-          channel.port1.postMessage(projection())
+          showPublic()
         };
         tab.postMessage("document-slide-studio:screen","*",[channel.port2])
       },160)
     }
     function followPosition(idx){
-      if(!Number.isInteger(idx)||!state.deck.slides[idx]||state.activeSlideIdx===idx)return;
-      if(!isPresenter&&document.activeElement?.matches("#slTitle,#slKicker,#slBody,#slSub,#slCol2,#slNotes"))return;
+      if(!Number.isInteger(idx)||!state.deck.slides[idx])return;
+      if(!isPresenter&&document.activeElement?.matches("#slTitle,#slKicker,#slBody,#slSub,#slCol2,#slNotes")){
+        if(releasedId&&releasedId!==state.deck.slides[idx].id)showPublic(idx);
+        return
+      }
+      if(state.activeSlideIdx===idx){
+        if(releasedId&&releasedId!==state.deck.slides[idx].id)showPublic(idx);
+        return
+      }
       state.activeSlideIdx=idx;renderSlides();showPublic()
     }
     const positionKey=fileKey+":position";
@@ -1423,7 +1473,7 @@
         if(!raw||lastPosition===raw)return;
         const {idx,sender,at}=JSON.parse(raw);
         if(sender!==NODE_ID&&Date.now()-at<30000)followPosition(idx);
-        if(state.activeSlideIdx===idx||Date.now()-at>=30000)lastPosition=raw
+        if(state.activeSlideIdx===idx||releasedId===state.deck.slides[idx]?.id||Date.now()-at>=30000)lastPosition=raw
       }catch{}
     }
     if (bc) {
@@ -1433,6 +1483,7 @@
         if(msg.type==="NOTES_SAVED"){
           const fresh=await loadData();
           if(fresh?.deck?.slides){
+            showSaved(fresh);
             if(msg.reset)for(const sl of state.deck.slides){delete sl.noteLog;delete sl.notes}
             const old=textOf(activeDoc());
             mergeNotes(state,fresh);
@@ -1699,8 +1750,9 @@
         state.activeSlideIdx = Math.max(0, Math.min(state.deck.slides.length - 1, state.activeSlideIdx + delta));
         renderSlides(); broadcastSlideIdx();
       };
-      $("#btnStartPresent").onclick = () => { $("#presentOverlay").classList.remove("hidden"); renderPresentOverlay(); };
-      $("#btnPresExit").onclick = () => $("#presentOverlay").classList.add("hidden");
+      $("#btnStartPresent").onclick = () => { $("#presentOverlay").classList.remove("hidden"); renderPresentOverlay(); showPublic(); };
+      $("#btnPresExit").onclick=endShow;
+      window.addEventListener("pagehide",endShow);
       $("#btnPresPrev").onclick = () => stepSlide(-1);
       $("#btnPresNext").onclick = () => stepSlide(1);
       const openAudience=document.createElement("button");openAudience.className="btn";openAudience.textContent="Publikumsfenster";
@@ -1714,7 +1766,7 @@
       };
       document.addEventListener("keydown", (e) => {
         if ($("#presentOverlay").classList.contains("hidden")) return;
-        if (e.key === "Escape") $("#presentOverlay").classList.add("hidden");
+        if (e.key === "Escape") endShow();
         else if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); stepSlide(1); }
         else if (e.key === "ArrowLeft") { e.preventDefault(); stepSlide(-1); }
       });
