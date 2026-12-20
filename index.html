@@ -910,6 +910,43 @@
       }
     }
     $("#slNotes").onblur=()=>{if(!audience&&state.deck.slides.length)$("#slNotes").value=activeSlide().notes||""};
+    // Manche Browser teilen bei file: den lokalen Speicher ohne Kanalzustellung.
+    // Es wird nur eine Änderungskennung abgelegt, keine zweite Kopie des Bestands.
+    const fileKey="document-slide-studio:change:"+location.pathname;
+    const fileTab=Math.random().toString(36).slice(2);
+    let readActive=false,lastRead="";
+    function announceFile(){
+      if(location.protocol!=="file:"||(audience))return;
+      try{localStorage.setItem(fileKey+":"+(""),fileTab+":"+Date.now()+":"+Math.random())}catch{}
+    }
+    async function readFileChanges(){
+      if(location.protocol!=="file:"||readActive||(audience))return;
+      const key=fileKey+":"+("");
+      let marker;
+      try{marker=localStorage.getItem(key)}catch{return}
+      if(!marker||marker===lastRead||marker.startsWith(fileTab+":"))return;
+      readActive=true;
+      try{
+        const applied=await (async()=>{
+          if(replacing)return false;
+          const fresh=await loadData();
+          if(!fresh?.deck?.slides||replacing)return false;
+          const before=textOf(activeDoc());
+          mergeNotes(state,fresh);
+          if(isPresenter){renderPresenterScreen();return}
+          if(before!==textOf(activeDoc())&&!document.activeElement?.matches("#docTitleInput,#mdEditor,#wysiwygEditor"))renderDocEditor();
+          else{displayHistory();renderDocList()}
+          renderSlides();
+        })();
+        if(applied!==false)lastRead=marker
+      }catch{lastRead=marker;toast("Lokalen Stand prüfen. Änderungen konnten nicht übernommen werden.")}finally{readActive=false}
+    }
+    function watchFile(){
+      if(location.protocol!=="file:"||(audience))return;
+      window.addEventListener("focus",readFileChanges);
+      document.addEventListener("visibilitychange",()=>{if(!document.hidden)readFileChanges()});
+      setInterval(()=>{if(!document.hidden)readFileChanges()},800)
+    }
     async function saveData(data,replace=false){
       pendingNotes.clear();editingDocs.clear();
       const backup=LS_KEY,recovery=backup+":recovery";
@@ -931,13 +968,13 @@
           }
         });
         try{if(old&&localStorage.getItem(recovery)===old)localStorage.removeItem(recovery)}catch{}
-        return writeResult(true)
+        announceFile();return writeResult(true)
       }catch{
         try{
           const pending=localStorage.getItem(recovery);
           if(pending&&!replace)mergeNotes(data,JSON.parse(pending));
           localStorage.setItem(recovery,JSON.stringify(data));
-          return writeResult(true)
+          announceFile();return writeResult(true)
         }catch{return writeResult(false)}
       }finally{db?.close()}
     }
@@ -1310,20 +1347,85 @@
       for(const slide of copy.deck.slides){delete slide.notes;delete slide.noteLog;if(!team)delete slide.fields}
       return copy
     }
+    // Die Leinwand erhält nur die ausgewählte Folie und die Seitenzahl.
+    const screenId=new URLSearchParams(location.search).get("screen");
+    const screens=new Map();
+    const screenChannel=!screenId&&"BroadcastChannel" in window?new BroadcastChannel("document-slide-studio-audience"):null;
+    const bc = !audience&&"BroadcastChannel" in window ? new BroadcastChannel("document-slide-studio-sync") : null;
+    function projection(){
+      const sl=activeSlide(),slide={};
+      for(const field of Object.keys(slideLabels))slide[field]=String(sl[field]||"");
+      return {type:"PUBLIC_SLIDE",slide,theme:state.deck.theme,idx:state.activeSlideIdx,total:state.deck.slides.length}
+    }
+    function displayPublic(msg){
+      if(!audience||msg?.type!=="PUBLIC_SLIDE"||!msg.slide||!Number.isInteger(msg.idx)||!Number.isInteger(msg.total)||msg.idx<0||msg.idx>=msg.total)return;
+      const canvas=$("#presentCanvas");
+      canvas.className="slide-canvas "+(msg.theme||"theme-light");
+      canvas.innerHTML=renderSlideMarkup(msg.slide,msg.idx,msg.total);
+      $("#presCounter").textContent=(msg.idx+1)+" / "+msg.total
+    }
     function showPublic(){
       if(audience||isPresenter)return;
-      const {deck,activeSlideIdx}=shared();
-      delete deck.removals;
-      screenChannel?.postMessage({type:"PUBLIC_SLIDE",deck,idx:activeSlideIdx,sender:NODE_ID})
+      const msg=projection();
+      screenChannel?.postMessage(msg);
+      for(const [tab,port] of screens){
+        if(tab.closed){port.close();screens.delete(tab)}
+        else port.postMessage(msg)
+      }
     }
-    const screenChannel="BroadcastChannel" in window?new BroadcastChannel("document-slide-studio-audience"):null;
-    const bc = !audience&&"BroadcastChannel" in window ? new BroadcastChannel("document-slide-studio-sync") : null;
     if(screenChannel)screenChannel.onmessage=({data:msg})=>{
-      if(!msg||msg.sender===NODE_ID)return;
-      if(audience&&msg.type==="PUBLIC_SLIDE"&&msg.deck?.slides?.length&&msg.deck.slides[msg.idx]){
-        state.deck=msg.deck;state.activeSlideIdx=msg.idx;renderPresentOverlay()
-      }else if(msg.type==="READY")showPublic()
+      if(audience)displayPublic(msg);
+      else if(msg?.type==="READY")showPublic()
     };
+    if(audience&&screenId)window.addEventListener("message",e=>{
+      if(e.data!=="document-slide-studio:screen"||!e.ports[0])return;
+      const port=e.ports[0];
+      port.onmessage=({data})=>displayPublic(data);
+      port.postMessage(screenId)
+    });
+    function openScreen(){
+      const address=new URL(location.href),id=uid();
+      address.search="?audience=1&screen="+encodeURIComponent(id);address.hash="";
+      const tab=window.open("about:blank","_blank");
+      if(!tab)return toast("Bitte Pop-ups für die Publikumsansicht erlauben.");
+      tab.opener=null;
+      tab.location.replace(address.href);
+      // Das neue Fenster bestätigt die eigene Kennung über einen separaten Port.
+      // Kein Dokument und keine Notizen werden über postMessage versandt.
+      let attempts=0,port;
+      const timer=setInterval(()=>{
+        if(tab.closed||++attempts>35){
+          clearInterval(timer);port?.close();
+          if(!tab.closed)toast("Publikumsfenster nicht erreichbar. Bitte erneut öffnen.");
+          return
+        }
+        port?.close();
+        const channel=new MessageChannel();
+        port=channel.port1;
+        port.onmessage=({data})=>{
+          if(data!==id)return;
+          clearInterval(timer);screens.set(tab,channel.port1);
+          channel.port1.postMessage(projection())
+        };
+        tab.postMessage("document-slide-studio:screen","*",[channel.port2])
+      },160)
+    }
+    function followPosition(idx){
+      if(!Number.isInteger(idx)||!state.deck.slides[idx]||state.activeSlideIdx===idx)return;
+      if(!isPresenter&&document.activeElement?.matches("#slTitle,#slKicker,#slBody,#slSub,#slCol2,#slNotes"))return;
+      state.activeSlideIdx=idx;renderSlides();showPublic()
+    }
+    const positionKey=fileKey+":position";
+    let lastPosition;
+    function followFilePosition(){
+      try{
+        const raw=localStorage.getItem(positionKey);
+        if(!raw||lastPosition===raw)return;
+        const {idx,sender,at}=JSON.parse(raw);
+        if(sender!==NODE_ID&&Date.now()-at<30000)followPosition(idx);
+        if(state.activeSlideIdx===idx||Date.now()-at>=30000)lastPosition=raw
+      }catch{}
+    }
     if (bc) {
       bc.onmessage = async (ev) => {
         const msg = ev.data;
@@ -1350,10 +1452,15 @@
           activeSlide();
           renderAll();
         }
-        else if (msg.type === "SLIDE_IDX" && typeof msg.idx === "number") { if(!state.deck.slides[msg.idx])return;state.activeSlideIdx = msg.idx; renderSlides();showPublic(); }
+        else if (msg.type === "SLIDE_IDX" && typeof msg.idx === "number") { followPosition(msg.idx); }
       };
     }
-    function broadcastSlideIdx() {showPublic(); if (bc) bc.postMessage({ type: "SLIDE_IDX", sender: NODE_ID, idx: state.activeSlideIdx }); }
+    function broadcastSlideIdx(){
+      showPublic();
+      const msg={type:"SLIDE_IDX",sender:NODE_ID,idx:state.activeSlideIdx,at:Date.now()};
+      if(location.protocol==="file:")try{localStorage.setItem(positionKey,JSON.stringify(msg))}catch{}
+      bc?.postMessage(msg)
+    }
 
     let rtcPc = null, rtcDc = null;
     function setupRtc(dc) {
@@ -1373,7 +1480,6 @@
       };
     }
     function broadcastState() {
-      showPublic();
       if (bc) bc.postMessage({ type: "STATE", sender: NODE_ID, state:shared(true) });
       if (rtcDc && rtcDc.readyState === "open") { try { rtcDc.send(JSON.stringify({ type: "STATE", sender: NODE_ID, state:shared(true) })); } catch {} }
     }
@@ -1599,7 +1705,7 @@
       $("#btnPresNext").onclick = () => stepSlide(1);
       const openAudience=document.createElement("button");openAudience.className="btn";openAudience.textContent="Publikumsfenster";
       openAudience.id="openAudience";$("#btnOpenPresenter").after(openAudience);
-      openAudience.onclick=()=>{const u=new URL(location.href);u.search="?audience=1";u.hash="";window.open(u.href,"_blank","noopener")};
+      openAudience.onclick=openScreen;
       $("#btnOpenPresenter").onclick = async () => {
         const u=new URL(location.href);u.hash="";u.searchParams.set("presenter","1");
         const tab=window.open("about:blank","_blank");
@@ -1747,7 +1853,10 @@
         const htmlDoc = '<!doctype html><html lang="de"><head><meta charset="utf-8"><title>' + esc(d.title) + '</title><style>body{font-family:system-ui,sans-serif;max-width:780px;margin:40px auto;padding:0 20px;line-height:1.65;color:#221e32;}h2{color:#613bd6;}blockquote{border-left:4px solid #613bd6;padding:8px 14px;background:#f1edff;}</style></head><body>' + mdToHtml(d.markdown) + "</body></html>";
         download((d.title || "dokument").replace(/\s+/g, "_") + ".html", htmlDoc, "text/html;charset=utf-8");
       };
-      $("#btnExpJson").onclick = () => download("dokument-praesentations-studio.json", JSON.stringify(state, null, 2), "application/json");
+      $("#btnExpJson").onclick = async () => {
+        await readFileChanges();
+        download("dokument-praesentations-studio.json", JSON.stringify(state, null, 2), "application/json")
+      };
       $("#fileJsonReplace").onchange = async (e) => {
         const f = e.target.files[0]; if (!f) return;
         try { const p = JSON.parse(await f.text()); if(!validProject(p))throw Error("Ungültig");if(!confirm("Lokales Projekt ersetzen?"))return;state=p; markDirty(true,true); renderAll(); toast("Projekt geladen."); $("#exportDialog").close(); }
@@ -1794,6 +1903,11 @@
         if (saved && Array.isArray(saved.documents)) state = saved;
       }
       renderAll();
+      watchFile();
+      if(location.protocol==="file:"){
+        try{lastPosition=localStorage.getItem(positionKey)}catch{}
+        setInterval(followFilePosition,350)
+      }
     })();
 
 

@@ -64,3 +64,7 @@ Die Positionsnummer verbindet Zusammenfassung und Übernahmeknopf. Der Test öff
 ## Folienlayouts in Konflikten auf Deutsch benennen
 
 Auswahl und Vorschau verwenden die Beschriftung der Layoutliste. In den Projektdaten bleiben die internen Werte erhalten. Die Tests lösen echte Konflikte in beide Richtungen auf.
+
+## Lokale Folien und Publikumsfenster ohne Kanalzustellung abgleichen
+
+Die Probe öffnet eine zweite Bearbeitung, ein echtes Publikumsfenster sowie die Referentenansicht. Sie prüft Schließen, Neuöffnen, Vor und Zurück, den parallelen Entwurf, Export und die Trennung der Notizen von der Projektion. Das geöffnete Publikumsfenster erhält über einen eigenen Port nur den freigegebenen Folieninhalt. Beide Browser öffnen die App direkt als Datei und an einem vollständig lokal abgefangenen gemeinsamen HTTPS-Ursprung.
