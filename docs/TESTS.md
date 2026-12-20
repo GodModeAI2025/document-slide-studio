@@ -84,3 +84,28 @@ Der Test öffnet echte Publikumsfenster, beendet die Übertragung mit Touch und 
 ## Vorschau und Steuerung im Referentenfenster
 
 Die Prüfung öffnet Referentenansicht und Publikumsfenster. Sie wechselt bei 320, 390, 768, 820, 1024, 1250 und 1366 Pixeln durch alle fünf Beispielfolien und zurück. Sie vergleicht die Projektion mit der aktuellen Folie, misst die Textgrenzen in beiden Vorschaukarten und bedient Start, Pause und Zurücksetzen des Timers. Bei einem sehr langen Text müssen die letzte Zeile und die Foliennummer erreichbar bleiben. Sprechernotizen erscheinen ausschließlich in der Referentenansicht und im Editor.
+
+## Wiederherstellung prüfen
+
+Mit Node.js, Playwright und Chromium in einem frischen, isolierten Browserprofil ausführen. `CHROMIUM_PATH` kann auf eine lokale Chrome-Anwendung zeigen. Der Test lädt die echte HTML-Datei über einen abgefangenen Testursprung, betätigt die Bedienelemente, beendet den Renderer über `Page.crash` und öffnet die App in demselben Profil erneut.
+
+```sh
+node tests/session-crash.cjs
+node tests/session-crash.cjs --webkit
+node tests/session-crash.cjs --fallback
+node tests/session-crash.cjs --conflict
+node tests/session-crash.cjs --conflict --webkit
+node tests/conflict.cjs chromium
+node tests/conflict.cjs webkit
+```
+
+Geprüft wird die Wiederherstellung für den bearbeiteten Folientitel. In WebKit wird der Tab geschlossen. Mit der Option `--pages` wird die veröffentlichte Seite abgerufen und mit der lokalen Datei verglichen. `--fallback` simuliert vollen Zwischenspeicher und kontrolliert den Warnhinweis sowie die normale Speicherung. Anschließend wird die Web-Locks-API im Test deaktiviert. Die Prüfung kontrolliert die Wartefrist und versetzt die Zeit ausschließlich für den Wiederanlauf um 31 Sekunden. Im Konflikttest ist der schnelle Nachrichtenaustausch über BroadcastChannel testweise abgeschaltet. Tab A bricht während der Speicherung ab. Tab B speichert einen abweichenden Stand. Beim nächsten Start prüft der Test die aktive Fassung, den separaten JSON-Download der anderen Fassung, Abbruch und Bestätigung beim Verwerfen der Zwischenkopie. Ein zweiter Lauf hält die Datenbank bis zum Absturz in einem neutralen Tab besetzt. So prüft er auch das Zeitfenster vor Abschluss der normalen Speicherung. Der Zusatztest hält einen konkurrierenden Stand fest und kontrolliert den separaten Download der unterbrochenen Fassung sowie die Löschabfrage. In WebKit wird für diesen Zusatztest der Tab geschlossen.
+
+## Quellen und Lizenztexte prüfen
+
+Die beiden folgenden Läufe öffnen die Offline-Ansicht mit Touch beziehungsweise Tastatur, vergleichen die aufgeklappten Texte mit den Projektdateien und prüfen Escape, Fokusrückkehr und Linkziel. Das externe Ziel wird lokal abgefangen. Mit `--pages` als letztem Argument prüft der Test die öffentliche Seite und vergleicht die HTML-Datei byteweise.
+
+```sh
+node tests/licenses.cjs chromium
+node tests/licenses.cjs webkit
+```
