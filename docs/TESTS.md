@@ -56,3 +56,7 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 Der Folieneditor verbindet unabhängige Änderungen und zeigt bei Konflikten Fassungen zur Auswahl. Auf kleinen Bildschirmen können Vorschauen in die Höhe wachsen. Die Löschbestätigung nennt die Foliennummer. Fett und Kursiv sind beschriftet.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Gleich datierte Dokumentfassungen unterscheidbar machen
+
+Die Positionsnummer verbindet Zusammenfassung und Übernahmeknopf. Der Test öffnet drei gleich datierte Varianten, schließt die Vorschau ohne Änderung und übernimmt die mittlere Fassung. Die lokale Historie bleibt im Druck ausgeblendet.
