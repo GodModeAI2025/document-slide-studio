@@ -6,6 +6,66 @@ const hooks='displayHistory,loadData,saveData,get state(){return state},shared,m
 const cut=src.lastIndexOf('})();',src.indexOf('// Native Schaltflächen')-1)
 assert.ok(cut>0)
 fs.writeFileSync(file,src.slice(0,cut)+'\nwindow.testApi={'+hooks+'};\n'+src.slice(cut))
+async function twoWindows(browser,localFile,source,action){
+ for(const web of [false,true]){
+  const context=await browser.newContext({viewport:{width:1280,height:940}})
+  try{
+   const target=web?'https://offline.invalid/example/index.html':localFile
+   await context.route(/^https?:/,route=>route.request().url().split('?')[0]===target?route.fulfill({contentType:'text/html',body:source}):route.abort())
+   const a=await context.newPage(),b=await context.newPage()
+   for(const p of [a,b]){
+    p.setDefaultTimeout(5800)
+    p.on('dialog',d=>d.accept())
+    await p.goto(target);await p.waitForTimeout(325)
+   }
+   const token='Synchronprobe841'
+   const [menu,control]=await action(a,b,token)
+   await b.bringToFront()
+   await b.waitForFunction(t=>document.body.innerText.includes(t)||[...document.querySelectorAll('input,textarea')].some(e=>e.value===t),token)
+   if(control==='#btnExpMd')await b.locator('[data-rec]').filter({hasText:token}).click()
+   if(menu)await b.click(menu)
+   const [file]=await Promise.all([b.waitForEvent('download'),b.click(control)])
+   const data=fs.readFileSync(await file.path(),'utf8')
+   assert.ok(data.includes(token),'Empfangener Inhalt fehlt im Export')
+   if(control==='#io-exp')assert.doesNotMatch(data,/secretNote|secretIniBonus|SL-Detail/)
+   console.log(web?'Gemeinsamer Testursprung OK':'Lokale Datei OK')
+  }finally{await context.close()}
+ }
+}
+
+const fileAction=async(a,b,token)=>{
+  for(const p of [a,b])await p.click('[data-view=slides]')
+  await b.focus('#slKicker')
+  await a.fill('#slNotes','NICHT_TEILEN')
+  await a.fill('#slTitle',token)
+  const [view]=await Promise.all([a.context().waitForEvent('page'),a.click('#openAudience')])
+  await view.waitForFunction(t=>document.querySelector('#presentCanvas')?.innerText.includes(t),token,{timeout:4900})
+  assert.ok(!(await view.innerText('body')).includes('NICHT_TEILEN'))
+  await a.click('#btnStartPresent')
+  await a.click('#btnPresNext');await view.waitForFunction(()=>document.querySelector('#presCounter').textContent.startsWith('2'))
+  await a.click('#btnPresPrev');await view.waitForFunction(()=>document.querySelector('#presCounter').textContent.startsWith('1'))
+  await a.click('#btnPresExit')
+  await view.close()
+  await b.bringToFront()
+  await b.waitForFunction(t=>document.querySelector('#slTitle').value===t,token)
+  await b.fill('#slKicker','Nebenfeld')
+  await a.fill('#slTitle',token+'2')
+  await b.bringToFront()
+  await b.waitForFunction(t=>document.querySelector('#slTitle').value===t,token+'2')
+  assert.equal(await b.inputValue('#slKicker'),'Nebenfeld')
+  const [again]=await Promise.all([a.context().waitForEvent('page'),a.click('#openAudience')])
+  await again.waitForFunction(t=>document.querySelector('#presentCanvas')?.innerText.includes(t),token,{timeout:4900})
+  const [presenter]=await Promise.all([a.context().waitForEvent('page'),a.click('#btnOpenPresenter')])
+  await presenter.waitForFunction(()=>document.querySelector('#pvNotes')?.innerText.includes('NICHT_TEILEN'),null,{timeout:5000})
+  await presenter.click('#pvNext')
+  await again.waitForFunction(()=>document.querySelector('#presCounter').textContent.startsWith('2'),null,{timeout:5000})
+  await presenter.click('#pvPrev')
+  await again.waitForFunction(()=>document.querySelector('#presCounter').textContent.startsWith('1'),null,{timeout:5000})
+  assert.ok(!(await again.innerText('body')).includes('NICHT_TEILEN'))
+  await presenter.close()
+  await again.close()
+  return ['#btnExportDlg','#btnExpJson']
+}
 async function main(engine){
  const browser=await pw[engine].launch(engine==='chromium'?{executablePath:process.env.CHROMIUM_PATH}:{})
  async function page(profile='',context){
@@ -30,6 +90,7 @@ async function main(engine){
   return p
  }
  try{
+ await twoWindows(browser,url,src,fileAction)
  if(engine==='chromium'){
   const leader=await page('rtc'),visitor=await page('rtc')
 
