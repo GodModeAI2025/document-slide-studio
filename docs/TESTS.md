@@ -76,3 +76,11 @@ Die Freigabe folgt der Folienkennung. Änderungen an Titel, Inhalt und Layout we
 ## Dokumentvorschau nach dem Laden geöffnet lassen
 
 Eine bereits geladene Fassung zählt beim ersten Speicherabgleich nicht erneut als Änderung. Unveränderte Versionsvorschauen bleiben auch bei Änderungen an Vortragsnotizen geöffnet. Der Browsertest prüft Tastaturfokus, Vorschau, Bearbeitung im zweiten Fenster und anschließende Übernahme der ausgewählten Fassung.
+
+## Freigabe direkt im Folieneditor beenden
+
+Der Test öffnet echte Publikumsfenster, beendet die Übertragung mit Touch und Tastatur und prüft bei 320 und 390 Pixeln die Rückkehr zum Auslöser. Die Fensterzahl sinkt beim Schließen eines von zwei Fenstern. Ein fokussiertes Notizfeld bleibt dabei unberührt. Nach dem Stopp sind alle Projektionen leer. Auch die nächste gespeicherte Änderung und eine neue Freigabe erreichen kein altes Fenster. Getestet werden außerdem ein Stopp vor dem Verbindungsaufbau und ein blockiertes Fenster. Für den Popup-Blocker gibt ein Testdouble einmalig kein Fenster zurück. Die Vollbildwege über „Beenden“ und Escape werden separat geprüft.
+
+## Vorschau und Steuerung im Referentenfenster
+
+Die Prüfung öffnet Referentenansicht und Publikumsfenster. Sie wechselt bei 320, 390, 768, 820, 1024, 1250 und 1366 Pixeln durch alle fünf Beispielfolien und zurück. Sie vergleicht die Projektion mit der aktuellen Folie, misst die Textgrenzen in beiden Vorschaukarten und bedient Start, Pause und Zurücksetzen des Timers. Bei einem sehr langen Text müssen die letzte Zeile und die Foliennummer erreichbar bleiben. Sprechernotizen erscheinen ausschließlich in der Referentenansicht und im Editor.
