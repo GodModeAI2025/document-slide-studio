@@ -45,7 +45,7 @@ const fileAction=async(a,b,token)=>{
   await a.click('#btnPresNext');await view.waitForFunction(()=>document.querySelector('#presCounter').textContent.startsWith('2'))
   await a.click('#btnPresPrev');await view.waitForFunction(()=>document.querySelector('#presCounter').textContent.startsWith('1'))
   await a.click('#btnPresExit')
-  await view.waitForFunction(()=>document.querySelector('#presCounter').innerText==='Freigabe beendet',null,{timeout:3500})
+  await view.waitForFunction(()=>document.querySelector('#presCounter')?.innerText==='Freigabe beendet',null,{timeout:3500})
   assert.equal(await view.innerText('#presentCanvas'),'')
   await view.close()
   await b.bringToFront()
@@ -97,7 +97,7 @@ const fileAction=async(a,b,token)=>{
   await presenter.close()
   await a.click('#btnStartPresent')
   await a.keyboard.press('Escape')
-  await again.waitForFunction(()=>document.querySelector('#presCounter').innerText==='Freigabe beendet',null,{timeout:3500})
+  await again.waitForFunction(()=>document.querySelector('#presCounter')?.innerText==='Freigabe beendet',null,{timeout:3500})
   const count=await again.evaluate(()=>window.received.length)
   await a.fill('#slTitle',token+' nach Ende')
   await a.press('#slTitle','Tab')
@@ -106,6 +106,140 @@ const fileAction=async(a,b,token)=>{
   assert.equal(await again.evaluate(()=>window.received.length),count)
   await again.close()
   return ['#btnExportDlg','#btnExpJson']
+}
+async function editorRelease(browser,engine){
+ const ctx=await browser.newContext({hasTouch:true,viewport:{width:320,height:840}})
+ try{
+  await ctx.route(/^https?:/,r=>r.abort())
+  const a=await ctx.newPage()
+  a.setDefaultTimeout(5800)
+  await a.goto(url);await a.click('[data-view=slides]')
+  const open=a.locator('#openAudience'),stop=a.getByRole('button',{name:'Freigabe beenden',exact:true})
+  const status=text=>a.waitForFunction(t=>document.querySelector('#audienceStatus').textContent.includes(t),text)
+  const focus=()=>a.evaluate(()=>document.activeElement.id)
+  const ended=async view=>{
+   await view.waitForFunction(()=>document.querySelector('#presCounter')?.innerText==='Freigabe beendet',null,{timeout:4500})
+   assert.equal(await view.innerText('#presentCanvas'),'')
+  }
+  // Nur die Rückgabe des Popup-Blockers ist simuliert.
+  const block=async()=>{
+   await a.evaluate(()=>{const original=window.open;window.open=()=>{window.open=original;return null}})
+   await open.press('Enter');await status('blockiert')
+   assert.equal(await focus(),'openAudience')
+  }
+  await block()
+  assert.ok(!await stop.isVisible())
+  await a.fill('#slNotes','Privates Beispiel')
+  await a.fill('#slTitle','Gespeicherte Testfolie')
+  await a.press('#slTitle','Tab')
+  await a.waitForFunction(()=>document.querySelector('#saveStatus').innerText.includes('Lokal gespeichert'))
+  const start=async()=>{
+   const [view]=await Promise.all([a.waitForEvent('popup'),open.tap()])
+   await view.waitForFunction(()=>document.querySelector('#presentCanvas')?.innerText.includes('Testfolie'),null,{timeout:5000})
+   assert.doesNotMatch(await view.innerText('body'),/Privates Beispiel/)
+   await a.bringToFront()
+   await status('Freigabe aktiv')
+   return view
+  }
+  const first=await start()
+  await block()
+  assert.match(await a.innerText('#audienceStatus'),/Freigabe aktiv/)
+  await stop.focus()
+  await first.close()
+  await status('geschlossen')
+  assert.equal(await focus(),'openAudience')
+  assert.ok(!await stop.isVisible())
+  const left=await start(),right=await start()
+  await status('2 Fenster')
+  await a.focus('#slNotes')
+  await right.close()
+  await status('1 Fenster')
+  assert.equal(await focus(),'slNotes')
+  assert.equal(await a.inputValue('#slNotes'),'Privates Beispiel')
+  assert.ok((await stop.boundingBox()).height>=44)
+  await stop.tap()
+  await ended(left)
+  assert.equal(await focus(),'openAudience')
+  await a.fill('#slTitle','Testfolie neu')
+  await a.press('#slTitle','Tab')
+  await a.waitForFunction(()=>document.querySelector('#saveStatus').innerText.includes('Lokal gespeichert'))
+  await a.setViewportSize({width:390,height:840})
+  const next=await start(),also=await start()
+  await status('2 Fenster')
+  assert.match(await next.innerText('#presentCanvas'),/Testfolie neu/)
+  await ended(left)
+  await open.focus();await a.keyboard.press(engine==='webkit'?'Alt+Tab':'Tab')
+  assert.equal(await focus(),'stopAudience')
+  await a.keyboard.press('Space')
+  for(const tab of [next,also])await ended(tab)
+  assert.equal(await focus(),'openAudience')
+  // Im selben Ereignis beenden, bevor das neue Fenster seinen Port bestätigt.
+  await a.evaluate(()=>document.querySelector('#openAudience').addEventListener('click',()=>document.querySelector('#stopAudience').click(),{once:true}))
+  const [late]=await Promise.all([a.waitForEvent('popup'),open.press('Enter')])
+  await ended(late)
+  assert.ok(!await stop.isVisible())
+  assert.equal(await a.inputValue('#slTitle'),'Testfolie neu')
+  assert.equal(await a.inputValue('#slNotes'),'Privates Beispiel')
+  console.log('Editorstopp, Fensterwechsel, erneute Freigabe und Fokus OK')
+ }finally{await ctx.close()}
+}
+
+async function presenterLayout(browser){
+ const ctx=await browser.newContext({viewport:{width:1250,height:840}})
+ try{
+  await ctx.route(/^https?:/,r=>r.abort())
+  const a=await ctx.newPage()
+  await a.goto(url);await a.click('[data-view=slides]')
+  const popup=async id=>(await Promise.all([a.waitForEvent('popup'),a.click(id)]))[0]
+  const ref=await popup('#btnOpenPresenter'),screen=await popup('#openAudience')
+  ref.setDefaultTimeout(5000);screen.setDefaultTimeout(5000)
+  await ref.waitForSelector('#pvCurrent .sl-title')
+  for(const width of [1250,320,390,768,820,1024,1366]){
+   const size={width,height:width===820?900:840}
+   await ref.setViewportSize(size);await screen.setViewportSize(size)
+   await ref.click('#pvTimerToggle')
+   assert.equal(await ref.innerText('#pvTimerToggle'),'Timer pausieren')
+   if(width===820)await ref.waitForFunction(()=>document.querySelector('#pvTimer').innerText!=='00:00')
+   await ref.click('#pvTimerToggle')
+   assert.equal(await ref.innerText('#pvTimerToggle'),'Timer fortsetzen')
+   await ref.click('#pvTimerReset')
+   assert.equal(await ref.innerText('#pvTimer'),'00:00')
+   assert.equal(await ref.innerText('#pvTimerToggle'),'Timer starten')
+   for(const [index,n] of [1,2,3,4,5,4,3,2,1].entries()){
+    if(index)await ref.click(index<=4?'#pvNext':'#pvPrev')
+    assert.equal(await ref.innerText('#pvCounter'),n+' / 5')
+    await screen.waitForFunction(i=>document.querySelector('#presCounter')?.innerText===i+' / 5',n)
+    assert.equal(await ref.innerText('#pvCurrent'),await screen.innerText('#presentCanvas'))
+    assert.ok(await ref.evaluate(()=>{
+     if(document.documentElement.scrollWidth>innerWidth+1)return false
+     for(const el of document.querySelectorAll('#pvCurrent,#pvNextSlide')){
+      const r=el.getBoundingClientRect()
+      const range=new Range();range.selectNodeContents(el)
+      if([...range.getClientRects()].some(t=>t.width&&(t.top<r.top-1||t.bottom>r.bottom+1||t.left<r.left-1||t.right>r.right+1)))return false
+     }
+     return true
+    }),'Folie '+n+' bei '+width+' px')
+   }
+  }
+  await a.setViewportSize({width:320,height:820})
+  await screen.setViewportSize({width:320,height:620})
+  await ref.setViewportSize({width:320,height:620})
+  await a.selectOption('#slLayout','content')
+  await a.fill('#slBody','Langer Text '.repeat(400)+'Letzte Zeile')
+  await a.fill('#slNotes','Notiz'.repeat(200))
+  await a.press('#slNotes','Tab')
+  for(const [tab,id] of [[ref,'#pvCurrent'],[screen,'#presentCanvas']]){
+   await tab.waitForFunction(s=>document.querySelector(s).innerText.includes('Letzte Zeile'),id)
+   await tab.locator(id+' .sl-footer').scrollIntoViewIfNeeded()
+   assert.ok(await tab.evaluate(s=>{
+    const f=document.querySelector(s+' .sl-footer').getBoundingClientRect()
+    return f.top>=0&&f.bottom<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth+1
+   },id))
+  }
+  assert.doesNotMatch(await screen.innerText('body'),/Notiz/)
+  await a.click('#stopAudience')
+  console.log('Referent und Publikum, fünf Folien, sieben Breiten, Timer und langer Text OK')
+ }finally{await ctx.close()}
 }
 async function main(engine){
  const browser=await pw[engine].launch(engine==='chromium'?{executablePath:process.env.CHROMIUM_PATH}:{})
@@ -131,6 +265,8 @@ async function main(engine){
   return p
  }
  try{
+ await editorRelease(browser,engine)
+ await presenterLayout(browser)
  await twoWindows(browser,url,src,fileAction)
  if(engine==='chromium'){
   const leader=await page('rtc'),visitor=await page('rtc')
