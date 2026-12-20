@@ -50,3 +50,9 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 A4-Druck verwendet nur den aktiven Dokumentinhalt oder die aktuelle Folie. Der Freigabelink enthält Dokumente und Folien ohne lokale Historie und Notizen. Bei bestätigter Übernahme bleiben frühere private Inhalte lokal gesichert.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Gleichzeitige Folienänderungen und lesbare Vorschauen erhalten
+
+Der Folieneditor verbindet unabhängige Änderungen und zeigt bei Konflikten Fassungen zur Auswahl. Auf kleinen Bildschirmen können Vorschauen in die Höhe wachsen. Die Löschbestätigung nennt die Foliennummer. Fett und Kursiv sind beschriftet.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.

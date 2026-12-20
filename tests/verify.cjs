@@ -55,7 +55,83 @@ async function main(engine){
   }
   await visitor.context().close();await leader.context().close()
  }
+ if(engine==='chromium')for(const network of ['tabs','rtc']){
+  const host=await page(network),guest=await page(network,network==='tabs'?host.context():undefined)
+  const connect=async()=>{
+   for(const [p,init] of [[host,true],[guest,false]])await p.evaluate(init=>{
+    const pc=window.peer=new RTCPeerConnection({iceServers:[]})
+    const attach=ch=>{window.link=ch;window.packets=[];ch.addEventListener('message',e=>packets.push(e.data));testApi.attach(ch)}
+    if(init)attach(pc.createDataChannel('offline'));else pc.ondatachannel=e=>attach(e.channel)
+    window.negotiate=async desc=>{
+     if(desc)await pc.setRemoteDescription(desc)
+     await pc.setLocalDescription(desc?await pc.createAnswer():await pc.createOffer())
+     if(pc.iceGatheringState!=='complete')await new Promise(r=>pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')r()})
+     return pc.localDescription.toJSON()
+    }
+   },init)
+   const offer=await host.evaluate(()=>negotiate()),answer=await guest.evaluate(d=>negotiate(d),offer)
+   await host.evaluate(d=>peer.setRemoteDescription(d),answer)
+   for(const p of [host,guest])await p.waitForFunction(()=>window.link?.readyState==='open')
+  }
+  const both=[host,guest]
+  if(network==='rtc'){await connect();await guest.waitForFunction(()=>packets.length)}
+  const disconnect=async()=>{
+   if(network==='rtc'){
+    for(const t of both)await t.evaluate(()=>peer.close())
+    await guest.waitForFunction(()=>link.readyState==='closed')
+   }
+  }
+  for(const t of both)await t.click('[data-view=slides]')
+  await Promise.all([host.fill('#slTitle','A_WERT'),guest.fill('#slKicker','B_WERT')])
+  for(const t of both)await t.waitForFunction(()=>testApi.state.deck.slides.some(x=>x.title==='A_WERT'&&x.kicker==='B_WERT'))
+  await host.fill('#slNotes','LOCAL_ONLY')
+  if(network==='rtc')await disconnect()
+  for(const t of both){await t.focus('#slTitle')}
+  await host.fill('#slTitle','Links');await guest.fill('#slTitle','Rechts')
+  if(network==='rtc')await connect()
+  for(const t of both)await t.waitForFunction(()=>document.querySelectorAll('#slideChoices button').length===2)
+  await guest.locator('#slideChoices button').filter({hasText:'Rechts'}).click()
+  for(const t of both)await t.waitForFunction(()=>!document.querySelector('#slideChoices button')&&testApi.state.deck.slides[0].title==='Rechts')
+  if(network==='rtc')await disconnect()
+  await Promise.all(both.map(t=>t.click('#btnAddSlide')))
+  if(network==='rtc')await connect()
+  for(const t of both)await t.waitForFunction(()=>testApi.state.deck.slides.length===7)
+  if(network==='rtc')await disconnect()
+  host.removeAllListeners('dialog');host.on('dialog',d=>d.accept())
+  await Promise.all([host.click('#btnSlideDel'),guest.click('#btnAddSlide')])
+  if(network==='rtc')await connect()
+  for(const t of both)await t.waitForFunction(()=>testApi.state.deck.slides.length===7&&testApi.state.deck.removals?.some(x=>x.removed))
+  if(network==='rtc')assert.doesNotMatch(await guest.evaluate(()=>packets.join('')+JSON.stringify(testApi.state)),/LOCAL_ONLY/)
+  await host.waitForTimeout(560)
+  await disconnect()
+  for(const t of both){
+   await t.reload()
+   await t.waitForFunction(()=>testApi.state.deck.slides.length===7&&testApi.state.deck.slides[0].title==='Rechts'&&testApi.state.deck.slides[0].kicker==='B_WERT')
+  }
+  assert.equal(await host.evaluate(()=>testApi.state.deck.slides[0].notes),'LOCAL_ONLY')
+  await host.context().close();if(network==='rtc')await guest.context().close()
+ }
  const p=await page(),click=s=>p.locator(s).click(),fill=(s,v)=>p.locator(s).fill(v),val=s=>p.inputValue(s),txt=s=>p.locator(s).textContent()
+ const fit=await page()
+ await fit.click('[data-view=slides]')
+ for(const width of [320,390,1366]){
+  await fit.setViewportSize({width,height:800})
+  for(let i=0;i<5;i++){
+   await fit.locator('.slide-thumb').nth(i).click()
+   assert.ok(await fit.locator('#slidePreview').evaluate(el=>el.clientHeight>=el.scrollHeight-1&&el.clientWidth>=el.scrollWidth-1))
+  }
+ }
+ await fit.context().close()
+ const checkSlides=await page()
+ await checkSlides.click('[data-view=slides]')
+ const countSlides=await checkSlides.evaluate(()=>testApi.state.deck.slides.length)
+ await checkSlides.click('#btnSlideDel')
+ assert.equal(await checkSlides.evaluate(()=>testApi.state.deck.slides.length),countSlides)
+ checkSlides.removeAllListeners('dialog')
+ checkSlides.on('dialog',d=>{assert.match(d.message(),/Folie 1/);d.accept()})
+ await checkSlides.click('#btnSlideDel')
+ await checkSlides.waitForFunction(count=>testApi.state.deck.slides.length===count-1,countSlides)
+ await checkSlides.context().close()
  for(const width of [320,390,768,1280]){
   await p.setViewportSize({width,height:860});await p.emulateMedia({colorScheme:width%3?'dark':'light'})
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Breite '+width)
@@ -205,7 +281,7 @@ async function main(engine){
    return doc&&['TEXT_A','TEXT_B'].every(marker=>[doc,...doc.versions||[]].some(row=>row.markdown===marker))
  })
  await b.reload()
- await b.waitForFunction(()=>testApi.activeDoc()?.versions?.length)
+ await b.waitForFunction(()=>['TEXT_A','TEXT_B'].every(marker=>[testApi.activeDoc(),...testApi.activeDoc().versions||[]].some(row=>row.markdown===marker)))
  const both=await b.evaluate(()=>[testApi.activeDoc(),...testApi.activeDoc().versions].map(x=>x.markdown))
  for(const marker of ['TEXT_A','TEXT_B'])assert.ok(both.includes(marker))
  for(const tab of [a,b])await tab.click('[data-view=slides]')
