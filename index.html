@@ -275,6 +275,24 @@
     summary{cursor:pointer;min-height:44px;padding-block:10px}
     @media(pointer:coarse),(max-width:620px){button:not([data-fid]){min-height:44px}}
 .active.slide-thumb .slide-thumb-num{color:var(--ink)!important;background:var(--surface)!important}
+      .slide-stage-wrap,.slide-grid>*{min-width:0}
+    .slide-stage-wrap,.presenter-view{container-type:inline-size}
+    .slide-canvas{min-height:min-content;overflow-wrap:anywhere;overflow:visible}
+    .slide-canvas .sl-footer{position:static;align-self:flex-end;margin-top:12px;opacity:.85}
+    .slide-canvas .sl-kicker{opacity:.9}
+    .present-overlay .slide-canvas{min-height:0;overflow:auto;justify-content:safe center}
+    @container(max-width:850px){
+      .slide-canvas{aspect-ratio:auto;padding:clamp(16px,5cqi,32px)}
+      .slide-canvas .sl-title{font-size:clamp(22px,6cqi,34px)!important}
+      .slide-canvas .sl-cols{gap:16px}
+    }
+    @container(max-width:590px){.slide-canvas .sl-cols{grid-template-columns:1fr}}
+    @media(max-width:700px){
+      .slide-canvas{aspect-ratio:auto;padding:16px}
+      .slide-canvas .sl-cols{grid-template-columns:1fr;gap:14px}
+      .slide-canvas .sl-quote{padding-left:12px}
+      .present-overlay{padding:10px}
+    }
   </style>
 </head>
 <body>
@@ -322,8 +340,8 @@
             <button class="btn sm" data-cmd="h1" aria-label="Überschrift 1">H1</button>
             <button class="btn sm" data-cmd="h2" aria-label="Überschrift 2">H2</button>
             <button class="btn sm" data-cmd="h3" aria-label="Überschrift 3">H3</button>
-            <button class="btn sm" data-cmd="bold" aria-label="Fett"><strong>B</strong></button>
-            <button class="btn sm" data-cmd="italic" aria-label="Kursiv"><em>I</em></button>
+            <button class="btn sm" data-cmd="bold" aria-label="Fett"><strong>Fett</strong></button>
+            <button class="btn sm" data-cmd="italic" aria-label="Kursiv"><em>Kursiv</em></button>
             <button class="btn sm" data-cmd="ul">• Liste</button>
             <button class="btn sm" data-cmd="quote">„Zitat“</button>
             <button class="btn sm" data-cmd="hr">― Linie</button>
@@ -372,7 +390,7 @@
               <button id="btnSlideUp" aria-label="Folie nach oben" class="btn sm">↑</button>
               <button id="btnSlideDown" aria-label="Folie nach unten" class="btn sm">↓</button>
               <button id="btnSlideDup" class="btn sm">Duplizieren</button>
-              <button id="btnSlideDel" class="btn sm danger">Löschen</button>
+              <button id="btnSlideDel" class="btn sm danger">Folie löschen</button>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button id="btnOpenPresenter" class="btn sm">Referentenansicht (2. Tab)</button>
@@ -380,6 +398,7 @@
             </div>
           </div>
 
+          <div id="slideChoices" role="status" hidden></div>
           <div id="slidePreview" class="slide-canvas theme-light"></div>
 
           <div class="card slide-form">
@@ -753,8 +772,102 @@
         entry.append(summary,text,button);host.append(entry)
       }
     }
+    // Ersetze nur Werte, die beim Öffnen der Eingabe bekannt waren.
+    // Zurückgezogene IDs unterdrücken alte Momentaufnahmen auch nach erneutem Beitritt.
+    function alternatives(field){
+      return Array.isArray(field?.values)?field.values.filter(x=>x&&typeof x.id==="string"&&typeof x.value==="string"):[]
+    }
+    function joinField(a,b){
+      const ids=new Set(),live=new Map();
+      for(const field of [a,b]){
+        if(Array.isArray(field?.removed))for(const id of field.removed)if(typeof id==="string")ids.add(id);
+        for(const x of alternatives(field))live.set(x.id,{id:x.id,value:x.value})
+      }
+      for(const id of ids)live.delete(id);
+      return {removed:[...ids].sort(),values:[...live.values()].sort((a,b)=>a.id<b.id?-1:1)}
+    }
+    function changeField(target,key,value,base=target.fields?.[key]){
+      const next={removed:alternatives(base).map(x=>x.id),values:[{id:uid(),value:String(value)}]};
+      (target.fields??={})[key]=joinField(target.fields?.[key],next);
+      return next
+    }
+    function distinct(field){
+      return [...new Set(alternatives(field).map(v=>v.value))]
+    }
+    function offerChoice(host,label,values,select){
+      const row=document.createElement("section"),title=document.createElement("strong");
+      title.textContent=label+" wurde gleichzeitig geändert. Welche Fassung soll gelten?";
+      row.append(title);
+      for(const value of values){
+        const button=document.createElement("button");
+        button.className="btn";button.type="button";button.dataset.choice=label;
+        button.textContent="Übernehmen · "+(value||"(leer)");
+        button.setAttribute("aria-label",label+" · "+button.textContent);
+        button.style.cssText="display:block;max-width:100%;margin-block:5px;height:auto;white-space:pre-wrap;overflow-wrap:anywhere";
+        button.onclick=()=>select(value);row.append(button)
+      }
+      host.append(row)
+    }
+    const slideInputs={"#slLayout":"layout","#slKicker":"kicker","#slTitle":"title","#slSub":"subtitle","#slBody":"body","#slCol2":"col2"};
+    const slideLabels={layout:"Layout",title:"Titel",kicker:"Dachzeile",subtitle:"Untertitel",body:"Text",col2:"Zweite Spalte"};
+    function rank(sl,i){return Number.isFinite(sl.position)?sl.position:i}
+    function orderSlides(deck){
+      deck.slides.forEach((sl,i)=>sl.position=rank(sl,i));
+      deck.slides.sort((a,b)=>a.position-b.position||(a.id<b.id?-1:1))
+    }
+    function positionSlide(i){
+      const arr=state.deck.slides,sl=arr[i],prev=arr[i-1],next=arr[i+1];
+      sl.position=prev&&next?(prev.position+next.position)/2:prev?prev.position+1:next?next.position-1:0;
+      sl.moved=[Math.max(Date.now(),(sl.moved?.[0]||0)+1),uid()]
+    }
+    function combineSlides(target,source,privateFile){
+      const current=target.deck.slides[target.activeSlideIdx]?.id;
+      orderSlides(target.deck);orderSlides(source.deck);
+      const sync=applyRemovals(target.deck,source.deck,["slides"]);
+      if(!sync.ours.slides.length&&!sync.theirs.slides.length){
+        toast("Alle Folien gleichzeitig gelöscht. Bitte beide Projekte sichern.");return 0
+      }
+      target.deck=sync.ours;
+      let count=sync.count;
+      for(const other of sync.theirs.slides){
+        const local=target.deck.slides.find(s=>s.id===other.id);
+        if(!local){target.deck.slides.push(structuredClone(other));count++;continue}
+        const before=JSON.stringify(local);
+        if(privateFile)joinNotes(local,other);
+        if(other.moved&&(!local.moved||other.moved[0]>local.moved[0]||other.moved[0]===local.moved[0]&&other.moved[1]>local.moved[1])){
+          local.position=other.position;local.moved=other.moved
+        }
+        for(const key of Object.keys(slideLabels)){
+          const combined=joinField(local.fields?.[key],other.fields?.[key]);
+          if(combined.values.length){
+            (local.fields??={})[key]=combined;
+            local[key]=combined.values.at(-1).value
+          }else if((other.updatedAt||0)>(local.updatedAt||0)&&typeof other[key]==="string")local[key]=other[key]
+        }
+        local.updatedAt=Math.max(local.updatedAt||0,other.updatedAt||0);
+        if(before!==JSON.stringify(local))count++
+      }
+      orderSlides(target.deck);
+      target.activeSlideIdx=Math.max(0,target.deck.slides.findIndex(s=>s.id===current));
+      return count
+    }
+    function showSlideChoices(){
+      const host=$("#slideChoices");host.replaceChildren();
+      state.deck.slides.forEach((sl,i)=>{
+        for(const [key,label] of Object.entries(slideLabels)){
+          const values=distinct(sl.fields?.[key]);
+          if(values.length<2)continue;
+          offerChoice(host,"Folie "+(i+1)+" · "+label,values,value=>{
+            changeField(sl,key,value);sl[key]=value;sl.updatedAt=Date.now();
+            state.activeSlideIdx=i;renderSlides();markDirty();$("#slTitle").focus()
+          })
+        }
+      });
+      host.hidden=!host.childElementCount
+    }
     function mergeNotes(target,source){
       if(!source?.deck?.slides)return;
+      combineSlides(target,source,true);
       mergeDocuments(target,source);
       const byId=new Map(source.deck.slides.map(s=>[s.id,s]));
       for(const slide of target.deck.slides)joinNotes(slide,byId.get(slide.id))
@@ -1113,6 +1226,7 @@
     }
 
     function renderSlides() {
+      orderSlides(state.deck);showSlideChoices();
       const slides = state.deck.slides;
       const sl = activeSlide();
       const idx = state.activeSlideIdx;
@@ -1135,12 +1249,11 @@
       stage.className = "slide-canvas " + theme;
       stage.innerHTML = renderSlideMarkup(sl, idx, slides.length);
 
-      $("#slLayout").value = sl.layout || "content";
-      $("#slKicker").value = sl.kicker || "";
-      $("#slTitle").value = sl.title || "";
-      $("#slSub").value = sl.subtitle || "";
-      $("#slBody").value = sl.body || "";
-      $("#slCol2").value = sl.col2 || "";
+      for(const [id,key] of Object.entries(slideInputs)){
+        const editor=$(id);
+        if(editor.draft&&editor.draft.id!==sl.id){editor.blur();editor.draft=null}
+        if(!editor.draft)editor.value=sl[key]||""
+      }
       displayNotes(sl);
 
       if (!$("#presentOverlay").classList.contains("hidden")) renderPresentOverlay();
@@ -1175,16 +1288,17 @@
       }
     }
 
-    function shared(){
+    function shared(team=false){
       const copy=structuredClone(state);
       delete copy.privateArchives;
       for(const d of copy.documents)delete d.versions;
-      for(const slide of copy.deck.slides){delete slide.notes;delete slide.noteLog}
+      for(const slide of copy.deck.slides){delete slide.notes;delete slide.noteLog;if(!team)delete slide.fields}
       return copy
     }
     function showPublic(){
       if(audience||isPresenter)return;
       const {deck,activeSlideIdx}=shared();
+      delete deck.removals;
       screenChannel?.postMessage({type:"PUBLIC_SLIDE",deck,idx:activeSlideIdx,sender:NODE_ID})
     }
     const screenChannel="BroadcastChannel" in window?new BroadcastChannel("document-slide-studio-audience"):null;
@@ -1214,12 +1328,11 @@
           const incoming=msg.state;incoming.privateArchives=state.privateArchives;
           for(const d of incoming.documents)delete d.versions;
           for(const sl of incoming.deck.slides){delete sl.notes;delete sl.noteLog}
-          const sync=applyRemovals(state.deck,incoming.deck,["slides"]);
-          if(!sync.theirs.slides.length)return;
-          incoming.deck=sync.theirs;
-          if(!isPresenter)incoming.activeDocId=state.activeDocId;
-          mergeNotes(incoming,state);
-          state=incoming;
+          const index=state.activeSlideIdx;
+          state.deck.theme=incoming.deck.theme;
+          mergeNotes(state,incoming);
+          if(isPresenter)state.activeSlideIdx=incoming.activeSlideIdx??index;
+          activeSlide();
           renderAll();
         }
         else if (msg.type === "SLIDE_IDX" && typeof msg.idx === "number") { if(!state.deck.slides[msg.idx])return;state.activeSlideIdx = msg.idx; renderSlides();showPublic(); }
@@ -1234,7 +1347,7 @@
         $("#rtcLog").textContent = "Status: P2P verbunden!";
         $("#peerStatus").classList.remove("hidden");
         toast("P2P verbunden!");
-        dc.send(JSON.stringify({ type: "STATE", sender: NODE_ID, state:shared() }));
+        dc.send(JSON.stringify({ type: "STATE", sender: NODE_ID, state:shared(true) }));
       };
       dc.onclose = () => { $("#rtcLog").textContent = "Status: Getrennt."; $("#peerStatus").classList.add("hidden"); };
       dc.onmessage = (e) => {
@@ -1246,8 +1359,8 @@
     }
     function broadcastState() {
       showPublic();
-      if (bc) bc.postMessage({ type: "STATE", sender: NODE_ID, state:shared() });
-      if (rtcDc && rtcDc.readyState === "open") { try { rtcDc.send(JSON.stringify({ type: "STATE", sender: NODE_ID, state:shared() })); } catch {} }
+      if (bc) bc.postMessage({ type: "STATE", sender: NODE_ID, state:shared(true) });
+      if (rtcDc && rtcDc.readyState === "open") { try { rtcDc.send(JSON.stringify({ type: "STATE", sender: NODE_ID, state:shared(true) })); } catch {} }
     }
 
     async function encodeHash(obj) {
@@ -1318,23 +1431,8 @@
           else {const before=textOf(loc);combineDocs(loc,d);if(before!==textOf(loc))count++}
         }
       }
-      if (inc.deck && Array.isArray(inc.deck.slides)) {
-        const sync=applyRemovals(state.deck,inc.deck,["slides"]);
-        if(sync.ours.slides.length||sync.theirs.slides.length){
-          count+=sync.count;state.deck=sync.ours;
-          for(const s of sync.theirs.slides){
-            const local=state.deck.slides.find(x=>x.id===s.id);
-            if(!local){state.deck.slides.push({...s,notes:s.notes||""});count++}
-            else {
-              if(fromFile)joinNotes(local,s);
-              if((s.updatedAt||0)>(local.updatedAt||0)){
-                Object.assign(local,s,{notes:local.notes,noteLog:local.noteLog});count++
-              }
-            }
-          }
-        }
-        activeSlide()
-      }
+      count+=combineSlides(state,inc,fromFile);
+      activeSlide();
       state.updatedAt = Date.now();
       markDirty(false);
       return count;
@@ -1428,36 +1526,38 @@
         };
       });
 
-      const bindSlideField = (sel, key) => {
-        $(sel).oninput = (e) => {
-          const sl = activeSlide();
-          if(key==="notes"){editNote(sl,e.target.value);markDirty(false);return}
-          sl[key] = e.target.value; state.deck.updatedAt = Date.now();if(key!=="notes")sl.updatedAt=state.deck.updatedAt;
-          markDirty(); renderSlides();
-        };
-      };
-      bindSlideField("#slLayout", "layout");
-      bindSlideField("#slKicker", "kicker");
-      bindSlideField("#slTitle", "title");
-      bindSlideField("#slSub", "subtitle");
-      bindSlideField("#slBody", "body");
-      bindSlideField("#slCol2", "col2");
-      bindSlideField("#slNotes", "notes");
+      for(const [sel,key] of Object.entries(slideInputs)){
+        const input=$(sel);
+        input.onfocus=()=>{const sl=activeSlide();input.draft={id:sl.id,base:sl.fields?.[key]||{}}};
+        input.onblur=()=>{input.draft=null;input.value=activeSlide()[key]||""};
+        input.oninput=()=>{
+          input.draft??={id:activeSlide().id,base:activeSlide().fields?.[key]||{}};
+          const sl=state.deck.slides.find(s=>s.id===input.draft.id);
+          if(!sl)return;
+          input.draft.base=changeField(sl,key,input.value,input.draft.base);
+          sl[key]=alternatives(sl.fields[key]).at(-1).value;
+          state.deck.updatedAt=sl.updatedAt=Date.now();
+          markDirty();renderSlides()
+        }
+      }
+      $("#slNotes").oninput=e=>{editNote(activeSlide(),e.target.value);markDirty(false)};
 
       $("#deckTheme").onchange = (e) => { state.deck.theme = e.target.value; markDirty(); renderSlides(); };
       $("#btnAddSlide").onclick = () => {
         state.deck.slides.push({ id: "sl-" + uid().slice(0, 6), layout: "content", kicker: "Kapitel", title: "Neue Folie", subtitle: "", body: "• Punkt 1\n• Punkt 2", col2: "", notes: "" });
-        state.activeSlideIdx = state.deck.slides.length - 1;
+        state.activeSlideIdx = state.deck.slides.length - 1;positionSlide(state.activeSlideIdx);
         markDirty(); renderSlides();
       };
       $("#btnSlideDup").onclick = () => {
-        const copy = { ...activeSlide(), id: "sl-" + uid().slice(0, 6) };
+        const copy = { ...structuredClone(activeSlide()), id: "sl-" + uid() };
+        delete copy.fields;delete copy.noteLog;
         state.deck.slides.splice(state.activeSlideIdx + 1, 0, copy);
-        state.activeSlideIdx++;
+        state.activeSlideIdx++;positionSlide(state.activeSlideIdx);
         markDirty(); renderSlides();
       };
       $("#btnSlideDel").onclick = () => {
         if (state.deck.slides.length <= 1) return toast("Mindestens eine Folie erforderlich.");
+        if(!confirm("Folie "+(state.activeSlideIdx+1)+" einschließlich der zugehörigen Notizen löschen?"))return;
         removal(state.deck,"slides",activeSlide());
         state.deck.slides.splice(state.activeSlideIdx, 1);
         state.activeSlideIdx = Math.max(0, state.activeSlideIdx - 1);
@@ -1466,12 +1566,12 @@
       $("#btnSlideUp").onclick = () => {
         const i = state.activeSlideIdx; if (i <= 0) return;
         [state.deck.slides[i - 1], state.deck.slides[i]] = [state.deck.slides[i], state.deck.slides[i - 1]];
-        state.activeSlideIdx--; markDirty(); renderSlides();
+        state.activeSlideIdx--; positionSlide(state.activeSlideIdx);markDirty(); renderSlides();
       };
       $("#btnSlideDown").onclick = () => {
         const i = state.activeSlideIdx; if (i >= state.deck.slides.length - 1) return;
         [state.deck.slides[i + 1], state.deck.slides[i]] = [state.deck.slides[i], state.deck.slides[i + 1]];
-        state.activeSlideIdx++; markDirty(); renderSlides();
+        state.activeSlideIdx++; positionSlide(state.activeSlideIdx);markDirty(); renderSlides();
       };
 
       const stepSlide = (delta) => {
