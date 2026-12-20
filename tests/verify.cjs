@@ -45,6 +45,8 @@ const fileAction=async(a,b,token)=>{
   await a.click('#btnPresNext');await view.waitForFunction(()=>document.querySelector('#presCounter').textContent.startsWith('2'))
   await a.click('#btnPresPrev');await view.waitForFunction(()=>document.querySelector('#presCounter').textContent.startsWith('1'))
   await a.click('#btnPresExit')
+  await view.waitForFunction(()=>document.querySelector('#presCounter').innerText==='Freigabe beendet',null,{timeout:3500})
+  assert.equal(await view.innerText('#presentCanvas'),'')
   await view.close()
   await b.bringToFront()
   await b.waitForFunction(t=>document.querySelector('#slTitle').value===t,token)
@@ -53,16 +55,55 @@ const fileAction=async(a,b,token)=>{
   await b.bringToFront()
   await b.waitForFunction(t=>document.querySelector('#slTitle').value===t,token+'2')
   assert.equal(await b.inputValue('#slKicker'),'Nebenfeld')
+  await a.context().addInitScript(()=>{
+   window.received=[]
+   window.addEventListener('message',e=>{
+    if(e.data==='document-slide-studio:screen'&&e.ports[0]){
+     e.ports[0].addEventListener('message',ev=>window.received.push(ev.data))
+    }
+   })
+  })
   const [again]=await Promise.all([a.context().waitForEvent('page'),a.click('#openAudience')])
   await again.waitForFunction(t=>document.querySelector('#presentCanvas')?.innerText.includes(t),token,{timeout:4900})
   const [presenter]=await Promise.all([a.context().waitForEvent('page'),a.click('#btnOpenPresenter')])
   await presenter.waitForFunction(()=>document.querySelector('#pvNotes')?.innerText.includes('NICHT_TEILEN'),null,{timeout:5000})
+  await a.fill('#slTitle','Gespeicherte Änderung')
+  await a.selectOption('#slLayout','two-col')
+  await a.fill('#slBody','Nur die erste Folie')
+  await a.fill('#slCol2','Weitere Spalte')
+  await a.press('#slCol2','Tab')
+  for(const [tab,sel] of [[presenter,'#pvCurrent'],[again,'#presentCanvas']]){
+   await tab.waitForFunction(s=>['Gespeicherte Änderung','Nur die erste Folie','Weitere Spalte'].every(x=>document.querySelector(s)?.innerText.includes(x)),sel,{timeout:5300})
+  }
+  await a.fill('#slNotes','Noch privat')
+  await presenter.waitForFunction(()=>document.querySelector('#pvNotes').innerText.includes('Noch privat'),null,{timeout:5000})
+  assert.ok(!(await again.innerText('body')).includes('Noch privat'))
+  const sent=await again.evaluate(()=>window.received)
+  assert.ok(sent.length)
+  for(const entry of sent){
+   assert.equal(entry.idx,0)
+   assert.deepEqual(Object.keys(entry).sort(),['idx','slide','theme','total','type'])
+   assert.ok(Object.keys(entry.slide).every(k=>['body','col2','kicker','layout','subtitle','title'].includes(k)))
+  }
+  assert.doesNotMatch(JSON.stringify(sent),/Noch privat|NICHT_TEILEN|notes|noteLog|documents|versions|fields/)
   await presenter.click('#pvNext')
   await again.waitForFunction(()=>document.querySelector('#presCounter').textContent.startsWith('2'),null,{timeout:5000})
   await presenter.click('#pvPrev')
   await again.waitForFunction(()=>document.querySelector('#presCounter').textContent.startsWith('1'),null,{timeout:5000})
   assert.ok(!(await again.innerText('body')).includes('NICHT_TEILEN'))
+  await a.fill('#slTitle',token+'2')
+  await a.press('#slTitle','Tab')
+  await again.waitForFunction(t=>document.querySelector('#presentCanvas')?.innerText.includes(t),token,{timeout:5000})
   await presenter.close()
+  await a.click('#btnStartPresent')
+  await a.keyboard.press('Escape')
+  await again.waitForFunction(()=>document.querySelector('#presCounter').innerText==='Freigabe beendet',null,{timeout:3500})
+  const count=await again.evaluate(()=>window.received.length)
+  await a.fill('#slTitle',token+' nach Ende')
+  await a.press('#slTitle','Tab')
+  await a.waitForTimeout(900)
+  assert.equal(await again.innerText('#presentCanvas'),'')
+  assert.equal(await again.evaluate(()=>window.received.length),count)
   await again.close()
   return ['#btnExportDlg','#btnExpJson']
 }

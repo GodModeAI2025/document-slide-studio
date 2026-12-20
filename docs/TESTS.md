@@ -68,3 +68,7 @@ Auswahl und Vorschau verwenden die Beschriftung der Layoutliste. In den Projektd
 ## Lokale Folien und Publikumsfenster ohne Kanalzustellung abgleichen
 
 Die Probe öffnet eine zweite Bearbeitung, ein echtes Publikumsfenster sowie die Referentenansicht. Sie prüft Schließen, Neuöffnen, Vor und Zurück, den parallelen Entwurf, Export und die Trennung der Notizen von der Projektion. Das geöffnete Publikumsfenster erhält über einen eigenen Port nur den freigegebenen Folieninhalt. Beide Browser öffnen die App direkt als Datei und an einem vollständig lokal abgefangenen gemeinsamen HTTPS-Ursprung.
+
+## Freigegebene Folie auch ohne Seitenwechsel aktualisieren
+
+Die Freigabe folgt der Folienkennung. Änderungen an Titel, Inhalt und Layout werden nach erfolgreichem Speichern auch bei unverändertem Index projiziert. Der Test öffnet echte Publikum- und Referentenfenster, prüft die Felder jeder Nachricht am Port, kontrolliert die Trennung von privaten Notizen und wechselt die Folie während einer Eingabe. Beenden und Escape entfernen die Projektion und stoppen weitere Übertragungen. Beide Browser öffnen die App direkt als Datei und an einem vollständig lokal abgefangenen gemeinsamen HTTPS-Ursprung.
