@@ -756,7 +756,15 @@
       const d=activeDoc(),versions=Array.isArray(d?.versions)?d.versions:[];
       $("#docChanges").hidden=!versions.length;
       $("#docChangeCount").textContent="Lokale Dokumentfassungen ("+versions.length+")";
-      const host=$("#docVersions");host.replaceChildren();
+      const host=$("#docVersions");
+      // Unveränderte Vorschauen bei Änderungen an Folien und Notizen behalten.
+      // Auch gleich datierte Versionen unterscheiden sich durch ihren Text.
+      const prior=host.renderedVersions;
+      if(prior?.doc===d&&prior.rows.length===versions.length&&versions.every((v,i)=>
+        prior.rows[i]?.title===v?.title&&prior.rows[i]?.markdown===v?.markdown&&prior.rows[i]?.updatedAt===v?.updatedAt
+      ))return;
+      host.renderedVersions={doc:d,rows:versions.map(v=>v&&docSnapshot(v))};
+      host.replaceChildren();
       const note=document.createElement("p");
       note.textContent="Neueste Fassung zuerst. Die Nummer zeigt die Position in dieser Liste.";
       host.append(note);
@@ -915,6 +923,11 @@
     const fileKey="document-slide-studio:change:"+location.pathname;
     const fileTab=Math.random().toString(36).slice(2);
     let readActive=false,lastRead="";
+    // Erst spätere Änderungen sind neu. Den Stand vor dem ersten Lesen merken,
+    // damit eine während des Ladens eintreffende Speicherung sichtbar bleibt.
+    if(!audience&&location.protocol==="file:"){
+      try{lastRead=localStorage.getItem(fileKey+":")||""}catch{}
+    }
     function announceFile(){
       if(location.protocol!=="file:"||(audience))return;
       try{localStorage.setItem(fileKey+":"+(""),fileTab+":"+Date.now()+":"+Math.random())}catch{}
